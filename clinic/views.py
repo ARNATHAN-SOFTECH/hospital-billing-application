@@ -1,6 +1,6 @@
 
 from decimal import Decimal, InvalidOperation
-
+from django.db import IntegrityError
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.db import transaction, IntegrityError
@@ -733,5 +733,171 @@ def bill_detail(request, pk):
         "clinic/bill_detail.html",
         {
             "bill": bill
+        }
+    )
+
+
+
+# --------------------------------------------------
+# EDIT PATIENT
+# --------------------------------------------------
+
+@login_required
+def patient_edit(request, pk):
+
+    patient = get_object_or_404(Patient, pk=pk)
+
+    if request.method == "POST":
+
+        op_number = request.POST.get("op_number", "").strip()
+        name = request.POST.get("name", "").strip()
+
+        if not op_number:
+            messages.error(request, "OP number is required.")
+
+        elif Patient.objects.filter(
+            op_number=op_number
+        ).exclude(pk=patient.pk).exists():
+
+            messages.error(
+                request,
+                f"OP number '{op_number}' is already registered."
+            )
+
+        elif not name:
+            messages.error(request, "Patient name is required.")
+
+        else:
+            try:
+                age_raw = request.POST.get("age", "").strip()
+                age = int(age_raw) if age_raw else None
+
+                if age is not None and not 0 <= age <= 125:
+                    raise ValueError("Enter a valid age between 0 and 125.")
+
+                gender = request.POST.get("gender", "")
+
+                if gender and gender not in dict(Patient.GENDER_CHOICES):
+                    raise ValueError("Select a valid gender.")
+
+                is_admitted = request.POST.get("is_admitted") == "on"
+
+                ip_number = (
+                    request.POST.get("ip_number", "").strip() or None
+                ) if is_admitted else None
+
+                if ip_number and Patient.objects.filter(
+                    ip_number=ip_number
+                ).exclude(pk=patient.pk).exists():
+
+                    raise ValueError(
+                        f"IP number '{ip_number}' is already in use."
+                    )
+
+                admission_date_raw = request.POST.get(
+                    "admission_date", ""
+                ).strip()
+
+                discharge_date_raw = request.POST.get(
+                    "discharge_date", ""
+                ).strip()
+
+                admission_date = (
+                    parse_date(admission_date_raw)
+                    if is_admitted and admission_date_raw else None
+                )
+
+                discharge_date = (
+                    parse_date(discharge_date_raw)
+                    if is_admitted and discharge_date_raw else None
+                )
+
+                if is_admitted and admission_date_raw and not admission_date:
+                    raise ValueError("Enter a valid admission date.")
+
+                if is_admitted and discharge_date_raw and not discharge_date:
+                    raise ValueError("Enter a valid discharge date.")
+
+                if admission_date and discharge_date:
+                    if discharge_date < admission_date:
+                        raise ValueError(
+                            "Discharge date cannot be before admission date."
+                        )
+
+                patient.op_number = op_number
+                patient.name = name
+                patient.age = age
+                patient.gender = gender
+                patient.phone = request.POST.get("phone", "").strip()
+                patient.alternative_phone = (
+                    request.POST.get("alternative_phone", "").strip() or None
+                )
+                patient.email = request.POST.get("email", "").strip()
+                patient.address = request.POST.get("address", "").strip()
+
+                patient.is_admitted = is_admitted
+                patient.ip_number = ip_number
+
+                patient.room_number = (
+                    request.POST.get("room_number", "").strip()
+                    if is_admitted else ""
+                )
+
+                patient.admission_date = admission_date
+                patient.discharge_date = discharge_date
+
+                patient.consulting_doctor = (
+                    request.POST.get("consulting_doctor", "").strip()
+                    if is_admitted else ""
+                )
+
+                patient.save()
+
+                messages.success(
+                    request,
+                    "Patient details updated successfully."
+                )
+
+                return redirect("patient_detail", pk=patient.pk)
+
+            except ValueError as exc:
+                messages.error(request, str(exc))
+
+            except IntegrityError:
+                messages.error(
+                    request,
+                    "OP number or IP number already exists."
+                )
+
+    form_data = {
+        "op_number": patient.op_number,
+        "name": patient.name,
+        "age": patient.age,
+        "gender": patient.gender,
+        "phone": patient.phone,
+        "alternative_phone": patient.alternative_phone or "",
+        "email": patient.email,
+        "address": patient.address,
+        "is_admitted": patient.is_admitted,
+        "ip_number": patient.ip_number or "",
+        "room_number": patient.room_number,
+        "admission_date": (
+            patient.admission_date.isoformat()
+            if patient.admission_date else ""
+        ),
+        "discharge_date": (
+            patient.discharge_date.isoformat()
+            if patient.discharge_date else ""
+        ),
+        "consulting_doctor": patient.consulting_doctor,
+    }
+
+    return render(
+        request,
+        "clinic/patient_edit.html",
+        {
+            "patient": patient,
+            "form_data": form_data,
+            "gender_choices": Patient.GENDER_CHOICES,
         }
     )
