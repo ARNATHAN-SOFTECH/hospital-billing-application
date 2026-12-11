@@ -1,0 +1,185 @@
+
+{% extends "base.html" %}
+
+{% block title %}Edit Patient | Hospital Billing{% endblock %}
+
+{% block content %}
+
+<div class="page-heading">
+    <div>
+        <p class="eyebrow">PATIENT MANAGEMENT</p>
+        <h1>Edit patient details</h1>
+        <p class="muted">OP Number: {{ patient.op_number }}</p>
+    </div>
+
+    <a class="btn secondary"
+       href="{% url 'patient_detail' patient.pk %}">
+        Back to patient
+    </a>
+</div>
+
+<form method="post" class="panel form-panel">
+    {% csrf_token %}
+
+    <h2>Personal details</h2>
+
+    <div class="form-grid">
+
+        <div class="field span-2">
+            <label for="op_number">OP Number *</label>
+            <input type="text" id="op_number"
+                   name="op_number"
+                   value="{{ form_data.op_number }}"
+                   required>
+        </div>
+
+        <div class="field span-2">
+            <label for="name">Full name *</label>
+            <input type="text" id="name"
+                   name="name"
+                   value="{{ form_data.name }}"
+                   required>
+        </div>
+
+        <div class="field">
+            <label for="age">Age</label>
+            <input type="number" id="age"
+                   name="age" min="0" max="125"
+                   value="{{ form_data.age|default_if_none:'' }}">
+        </div>
+
+        <div class="field">
+            <label for="gender">Gender</label>
+            <select id="gender" name="gender">
+                <option value="">Select</option>
+                {% for value, label in gender_choices %}
+                <option value="{{ value }}"
+                    {% if form_data.gender == value %}selected{% endif %}>
+                    {{ label }}
+                </option>
+                {% endfor %}
+            </select>
+        </div>
+
+        <div class="field">
+            <label for="phone">Phone number</label>
+            <input type="tel" id="phone"
+                   name="phone"
+                   value="{{ form_data.phone }}">
+        </div>
+
+        <div class="field">
+            <label for="alternative_phone">
+                Alternative phone number
+            </label>
+            <input type="tel" id="alternative_phone"
+                   name="alternative_phone"
+                   value="{{ form_data.alternative_phone }}">
+        </div>
+
+        <div class="field">
+            <label for="email">Email</label>
+            <input type="email" id="email"
+                   name="email"
+                   value="{{ form_data.email }}">
+        </div>
+
+        <div class="field span-2">
+            <label for="address">Address</label>
+            <textarea id="address" name="address"
+                      rows="3">{{ form_data.address }}</textarea>
+        </div>
+
+    </div>
+
+    <div class="section-rule"></div>
+
+    <div class="toggle-heading">
+        <div>
+            <h2>Admission details</h2>
+            <p class="muted">
+                Update inpatient admission information.
+            </p>
+        </div>
+
+        <label class="switch-label">
+            <input type="checkbox"
+                   id="is_admitted"
+                   name="is_admitted"
+                   {% if form_data.is_admitted %}checked{% endif %}>
+            Patient admitted
+        </label>
+    </div>
+
+    <div id="admission-fields"
+         class="form-grid admission-fields">
+
+        <div class="field">
+            <label for="ip_number">IP Number</label>
+            <input type="text" id="ip_number"
+                   name="ip_number"
+                   value="{{ form_data.ip_number }}">
+        </div>
+
+        <div class="field">
+            <label for="room_number">Room / Bed Number</label>
+            <input type="text" id="room_number"
+                   name="room_number"
+                   value="{{ form_data.room_number }}">
+        </div>
+
+        <div class="field">
+            <label for="admission_date">Admission Date</label>
+            <input type="date" id="admission_date"
+                   name="admission_date"
+                   value="{{ form_data.admission_date }}">
+        </div>
+
+        <div class="field">
+            <label for="discharge_date">Discharge Date</label>
+            <input type="date" id="discharge_date"
+                   name="discharge_date"
+                   value="{{ form_data.discharge_date }}">
+        </div>
+
+        <div class="field span-2">
+            <label for="consulting_doctor">
+                Consulting Doctor
+            </label>
+            <input type="text" id="consulting_doctor"
+                   name="consulting_doctor"
+                   value="{{ form_data.consulting_doctor }}">
+        </div>
+
+    </div>
+
+    <div class="form-actions">
+        <a class="btn secondary"
+           href="{% url 'patient_detail' patient.pk %}">
+            Cancel
+        </a>
+
+        <button type="submit" class="btn primary">
+            Save Changes
+        </button>
+    </div>
+
+</form>
+
+{% endblock %}
+
+{% block scripts %}
+<script>
+(function () {
+    const check = document.getElementById('is_admitted');
+    const fields = document.getElementById('admission-fields');
+
+    function toggle() {
+        fields.classList.toggle('is-hidden', !check.checked);
+    }
+
+    check.addEventListener('change', toggle);
+    toggle();
+})();
+</script>
+{% endblock %}
