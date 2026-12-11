@@ -24,7 +24,13 @@
   {% if not catalogue %}<div class="message error">The catalogue is empty. Ask an administrator to add {% if bill_type == "treatment" %}treatments{% else %}medicines{% endif %} before creating a bill.</div>{% endif %}
   <div id="items-container">
     <div class="bill-item-row">
-      <div class="field item-select"><label>{% if bill_type == "treatment" %}Treatment{% else %}Medicine{% endif %}</label><select name="item_id" class="catalogue-select" required><option value="">Choose item…</option>{% for item in catalogue %}<option value="{{ item.pk }}" data-price="{{ item.price }}" {% if bill_type == "medicine" and item.stock_quantity == 0 %}disabled{% endif %}>{{ item.name }} — ₹{{ item.price|floatformat:2 }}{% if bill_type == "medicine" %} (stock: {{ item.stock_quantity }}){% endif %}</option>{% endfor %}</select></div>
+      <div class="field item-select"><label>{% if bill_type == "treatment" %}Treatment{% else %}Medicine{% endif %}</label><select name="item_id" class="catalogue-select" required><option value="">Choose item…</option>
+        {% for item in catalogue %}
+<option value="{{ item.pk }}" data-price="{{ item.price }}"
+    {% if bill_type == "medicine" and item.stock_quantity == 0 %}disabled{% endif %}>
+    {{ item.name }}{% if bill_type == "medicine" %} (stock: {{ item.stock_quantity }}){% endif %}
+</option>
+{% endfor %} </select></div>
       <div class="field quantity-field"><label>Quantity</label><input name="quantity" class="quantity-input" type="number" min="1" value="1" required></div>
       <div class="field price-field"><label>Unit price</label><div class="price-readout">₹0.00</div></div>
       <div class="field line-total-field"><label>Line total</label><div class="line-readout">₹0.00</div></div>
@@ -42,7 +48,13 @@
   <div class="totals-box"><div><span>Subtotal</span><strong id="subtotal-display">₹0.00</strong></div><div><span>Discount</span><strong id="discount-display">₹0.00</strong></div><div class="grand-total"><span>Bill total</span><strong id="total-display">₹0.00</strong></div><div><span>Estimated balance</span><strong id="balance-display">₹0.00</strong></div></div>
   <div class="form-actions"><a class="btn secondary" href="{% url 'dashboard' %}">Cancel</a><button class="btn primary" type="submit" {% if not catalogue %}disabled{% endif %}>Generate bill</button></div>
 </form>
-<template id="item-template"><div class="bill-item-row"><div class="field item-select"><label>{% if bill_type == "treatment" %}Treatment{% else %}Medicine{% endif %}</label><select name="item_id" class="catalogue-select" required><option value="">Choose item…</option>{% for item in catalogue %}<option value="{{ item.pk }}" data-price="{{ item.price }}" {% if bill_type == "medicine" and item.stock_quantity == 0 %}disabled{% endif %}>{{ item.name }} — ₹{{ item.price|floatformat:2 }}{% if bill_type == "medicine" %} (stock: {{ item.stock_quantity }}){% endif %}</option>{% endfor %}</select></div><div class="field quantity-field"><label>Quantity</label><input name="quantity" class="quantity-input" type="number" min="1" value="1" required></div><div class="field price-field"><label>Unit price</label><div class="price-readout">₹0.00</div></div><div class="field line-total-field"><label>Line total</label><div class="line-readout">₹0.00</div></div><button type="button" class="remove-item" title="Remove item" aria-label="Remove item">×</button></div></template>
+<template id="item-template"><div class="bill-item-row"><div class="field item-select"><label>{% if bill_type == "treatment" %}Treatment{% else %}Medicine{% endif %}</label><select name="item_id" class="catalogue-select" required><option value="">Choose item…</option>
+{% for item in catalogue %}
+<option value="{{ item.pk }}" data-price="{{ item.price }}"
+    {% if bill_type == "medicine" and item.stock_quantity == 0 %}disabled{% endif %}>
+    {{ item.name }}{% if bill_type == "medicine" %} (stock: {{ item.stock_quantity }}){% endif %}
+</option>
+{% endfor %}</select></div><div class="field quantity-field"><label>Quantity</label><input name="quantity" class="quantity-input" type="number" min="1" value="1" required></div><div class="field price-field"><label>Unit price</label><div class="price-readout">₹0.00</div></div><div class="field line-total-field"><label>Line total</label><div class="line-readout">₹0.00</div></div><button type="button" class="remove-item" title="Remove item" aria-label="Remove item">×</button></div></template>
 {% endblock %}
 {% block scripts %}
 <script>
