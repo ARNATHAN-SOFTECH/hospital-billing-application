@@ -13,4 +13,7 @@ urlpatterns = [
     path("billing/medicine/new/", views.create_bill, {"bill_type": "medicine"}, name="medicine_bill_create"),
     path("bills/", views.bill_list, name="bill_list"),
     path("bills/<int:pk>/", views.bill_detail, name="bill_detail"),
+    path("treatments/<int:pk>/edit/", views.treatment_edit, name="treatment_edit"),
+    path("medicines/<int:pk>/edit/", views.medicine_edit, name="medicine_edit"),
+    path("bills/<int:pk>/edit/", views.bill_edit, name="bill_edit"),
 ]

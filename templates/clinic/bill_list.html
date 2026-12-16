@@ -164,6 +164,11 @@
                             View
                         </a>
 
+                        <a href="{% url 'bill_edit' bill.pk %}"
+                            class="btn btn-outline-primary btn-sm">
+                                Edit
+                        </a>
+
                         <a
                             class="table-action print-action"
                             href="{% url 'bill_detail' bill.pk %}?print=1"

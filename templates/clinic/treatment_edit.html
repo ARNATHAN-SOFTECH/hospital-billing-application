@@ -1,0 +1,62 @@
+
+{% extends "base.html" %}
+
+{% block title %}Edit Treatment | Hospital Billing{% endblock %}
+
+{% block content %}
+
+<div class="page-heading">
+    <div>
+        <p class="eyebrow">CATALOGUE</p>
+        <h1>Edit Treatment</h1>
+        <p class="muted">Update treatment information and pricing.</p>
+    </div>
+    <a href="{% url 'treatment_list' %}" class="btn secondary">
+        ← Back
+    </a>
+</div>
+
+<form method="post" class="panel form-panel">
+    {% csrf_token %}
+
+    <div class="form-grid">
+
+        <div class="field span-2">
+            <label>Treatment Name</label>
+            <input type="text" name="name"
+                   value="{{ form_data.name }}" required>
+        </div>
+
+        <div class="field span-2">
+            <label>Description</label>
+            <textarea name="description" rows="3">{{ form_data.description }}</textarea>
+        </div>
+
+        <div class="field">
+            <label>Price (₹)</label>
+            <input type="number" name="price"
+                   value="{{ form_data.price }}"
+                   min="0" step="0.01" required>
+        </div>
+
+        <div class="field">
+            <label class="check-line">
+                <input type="checkbox" name="active"
+                       {% if form_data.active %}checked{% endif %}>
+                Active
+            </label>
+        </div>
+
+    </div>
+
+    <div class="form-actions">
+        <a href="{% url 'treatment_list' %}" class="btn secondary">
+            Cancel
+        </a>
+        <button type="submit" class="btn primary">
+            Save Changes
+        </button>
+    </div>
+</form>
+
+{% endblock %}
