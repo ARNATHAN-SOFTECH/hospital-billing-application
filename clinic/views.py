@@ -1378,3 +1378,23 @@ def bill_edit(request, pk):
             "bill_type": bill.bill_type,
         }
     )
+
+from django.shortcuts import get_object_or_404, redirect
+from django.views.decorators.http import require_POST
+from django.contrib.auth.decorators import login_required
+from django.contrib import messages
+
+# Import your existing Bill model
+from .models import Bill
+
+
+@login_required
+@require_POST
+def bill_delete(request, pk):
+    bill = get_object_or_404(Bill, pk=pk)
+
+    bill.delete()
+
+    messages.success(request, "Bill deleted successfully.")
+
+    return redirect('bill_list')

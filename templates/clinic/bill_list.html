@@ -37,6 +37,24 @@
     .bill-actions {
         white-space: nowrap;
     }
+
+
+    .delete-action {
+    display: inline-block;
+    padding: 6px 10px;
+    border-radius: 5px;
+    font-size: 13px;
+    font-weight: 600;
+    background: #fff0f0;
+    color: #dc3545;
+    border: 1px solid #f1bfc3;
+    cursor: pointer;
+}
+
+.delete-action:hover {
+    background: #dc3545;
+    color: white;
+}
 </style>
 
 <div class="page-heading">
@@ -168,6 +186,21 @@
                             class="btn btn-outline-primary btn-sm">
                                 Edit
                         </a>
+
+                                                <!-- Delete -->
+                        <form
+                            method="POST"
+                            action="{% url 'bill_delete' bill.pk %}"
+                            style="display:inline;"
+                            onsubmit="return confirm('Are you sure you want to permanently delete this bill?');">
+
+                            {% csrf_token %}
+
+                            <button type="submit" class="delete-action">
+                                🗑 Delete
+                            </button>
+
+                        </form>
 
                         <a
                             class="table-action print-action"
