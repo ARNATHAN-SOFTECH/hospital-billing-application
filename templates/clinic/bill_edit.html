@@ -5,9 +5,7 @@
 {% block title %}Edit Bill | Sivapriya Ayurvedic Hospital{% endblock %}
 
 {% block extra_head %}
-
 <style>
-/* EDIT BILL PAGE */
 .edit-bill-page {
     max-width: 1100px;
     margin: 0 auto;
@@ -15,7 +13,6 @@
     color: var(--ink);
 }
 
-/* HEADER */
 .edit-bill-header {
     display: flex;
     justify-content: space-between;
@@ -36,7 +33,6 @@
     margin: 0;
 }
 
-/* SECTION CARDS */
 .edit-card {
     background: var(--paper);
     border: 1px solid var(--line);
@@ -55,7 +51,6 @@
     border-bottom: 1px solid var(--line);
 }
 
-/* FORM FIELDS */
 .edit-bill-page .form-label {
     display: block;
     color: var(--ink);
@@ -95,16 +90,17 @@
     box-shadow: 0 0 0 3px rgba(31, 92, 69, 0.10);
 }
 
-/* BILL ITEM - SINGLE LINE */
+/* ITEM ROW */
 .edit-item-row {
     display: grid;
-    grid-template-columns: minmax(250px, 2fr)
-                           minmax(110px, 0.7fr)
-                           minmax(140px, 0.9fr)
-                           auto;
+    grid-template-columns:
+        minmax(200px, 2fr)
+        minmax(85px, 0.7fr)
+        minmax(115px, 0.9fr)
+        minmax(115px, 0.9fr)
+        minmax(95px, auto);
     align-items: end;
-    gap: 15px;
-
+    gap: 12px;
     background: #f8faf8;
     border: 1px solid var(--line);
     border-radius: 10px;
@@ -122,6 +118,7 @@
     display: block;
     margin-bottom: 7px;
     font-weight: 600;
+    font-size: 13px;
     color: var(--ink);
 }
 
@@ -131,23 +128,9 @@
     min-height: 44px;
 }
 
-.edit-item-row .remove-item,
 .edit-item-row .btn {
     white-space: nowrap;
     margin-bottom: 0;
-}
-
-/* MOBILE */
-@media (max-width: 700px) {
-    .edit-item-row {
-        grid-template-columns: 1fr;
-        gap: 12px;
-    }
-
-    .edit-item-row .remove-item,
-    .edit-item-row .btn {
-        width: 100%;
-    }
 }
 
 .bill-type-label {
@@ -157,6 +140,45 @@
     padding: 6px 13px;
     border-radius: 30px;
     font-size: 12px;
+    font-weight: 700;
+}
+
+/* BILL SUMMARY */
+.bill-total-summary {
+    background: #f8faf8;
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    padding: 18px;
+    margin-top: 10px;
+}
+
+.bill-total-summary h5 {
+    border-bottom: 1px solid var(--line);
+}
+
+.bill-total-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 12px;
+    padding: 10px 0;
+    color: var(--ink);
+    border-bottom: 1px solid var(--line);
+}
+
+.bill-total-row:last-child {
+    border-bottom: none;
+}
+
+.bill-total-row.grand-total {
+    color: var(--green);
+    font-size: 18px;
+    font-weight: 700;
+}
+
+.bill-total-row.balance-due {
+    color: #b45309;
+    font-size: 17px;
     font-weight: 700;
 }
 
@@ -199,7 +221,6 @@
     background: #edf5ef;
 }
 
-/* FOOTER */
 .edit-bill-footer {
     display: flex;
     justify-content: space-between;
@@ -210,6 +231,16 @@
 }
 
 /* RESPONSIVE */
+@media (max-width: 950px) {
+    .edit-item-row {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    .edit-item-row > div:first-child {
+        grid-column: 1 / -1;
+    }
+}
+
 @media (max-width: 768px) {
     .edit-bill-header {
         align-items: flex-start;
@@ -230,6 +261,19 @@
         padding: 5px 0 25px;
     }
 
+    .edit-item-row {
+        grid-template-columns: 1fr;
+        gap: 12px;
+    }
+
+    .edit-item-row > div:first-child {
+        grid-column: auto;
+    }
+
+    .edit-item-row .btn {
+        width: 100%;
+    }
+
     .edit-bill-footer {
         flex-direction: column;
         align-items: stretch;
@@ -240,210 +284,355 @@
     }
 }
 </style>
-
 {% endblock %}
 
 
 {% block content %}
 <div class="edit-bill-page">
-<div class="edit-bill-wrapper">
+    <div class="edit-bill-wrapper">
 
-    <div class="edit-bill-header">
-        <div>
-            <h2>Edit Bill</h2>
-            <p>Bill Number: <strong>{{ bill.bill_number }}</strong></p>
-        </div>
-
-        <a href="{% url 'bill_detail' bill.pk %}"
-           class="btn btn-outline-secondary">
-            Cancel
-        </a>
-    </div>
-
-    <form method="POST">
-        {% csrf_token %}
-
-        <div class="edit-card">
-            <h5>Bill Details</h5>
-
-            <div class="mb-3">
-                <label class="form-label">Patient</label>
-                <select name="patient_id" class="form-select" required>
-                    {% for patient in patients %}
-                    <option value="{{ patient.pk }}"
-                        {% if patient.pk == bill.patient_id %}selected{% endif %}>
-                        {{ patient.op_number }} - {{ patient.name }}
-                    </option>
-                    {% endfor %}
-                </select>
+        <!-- HEADER -->
+        <div class="edit-bill-header">
+            <div>
+                <h2>Edit Bill</h2>
+                <p>Bill Number: <strong>{{ bill.bill_number }}</strong></p>
             </div>
 
-            <p class="mb-0">
-                <strong>Bill Type:</strong>
-                <span class="bill-type-label">
-                    {{ bill.get_bill_type_display }}
-                </span>
-            </p>
+            <a href="{% url 'bill_detail' bill.pk %}"
+               class="btn btn-outline-secondary">
+                Cancel
+            </a>
         </div>
 
-        <div class="edit-card">
-            <div class="d-flex justify-content-between align-items-center mb-3">
-                <h5 class="border-0 mb-0 pb-0">Bill Items</h5>
-                <button type="button" class="btn btn-outline-success"
-                        onclick="addItemRow()">
-                    + Add Item
-                </button>
-            </div>
+        <form method="POST">
+            {% csrf_token %}
 
-            <div id="items-container">
-                {% for bill_item in bill_items %}
-                <div class="row g-2 align-items-end edit-item-row">
+            <!-- BILL DETAILS -->
+            <div class="edit-card">
+                <h5>Bill Details</h5>
 
-                    <div class="col-md-6">
-                        <label class="form-label">Item</label>
-                        <select name="item_id" class="form-select item-select" required>
-                            <option value="">Select item</option>
-{% for item in catalogue %}
-<option value="{{ item.pk }}"
-    data-price="{{ item.price }}"
-    {% if item.name == bill_item.item_name %}selected{% endif %}
-    {% if bill_type == "medicine" and item.stock_quantity == 0 and item.name != bill_item.item_name %}disabled{% endif %}>
-    {{ item.name }}
-    {% if bill_type == "medicine" %}(stock: {{ item.stock_quantity }}){% endif %}
-</option>
-{% endfor %}
-                        </select>
-                    </div>
-
-                    <div class="col-md-2">
-                        <label class="form-label">Quantity</label>
-                        <input type="number" name="quantity"
-                               class="form-control quantity-input"
-                               min="1" value="{{ bill_item.quantity }}" required>
-                    </div>
-
-                    <div class="col-md-2">
-                        <label class="form-label">Unit Price (₹)</label>
-                        <input type="number"
-       name="unit_price"
-       class="form-control price-input"
-       min="0"
-       step="0.01"
-       value="{{ bill_item.unit_price }}"
-       required>
-      
-    </div>
-
-                    <div class="col-md-2">
-                        <button type="button"
-                                class="btn btn-outline-danger w-100"
-                                onclick="removeItemRow(this)">
-                            Remove
-                        </button>
-                    </div>
-
-                </div>
-                {% endfor %}
-            </div>
-        </div>
-
-        <div class="edit-card">
-            <h5>Payment Details</h5>
-
-            <div class="row g-3">
-                <div class="col-md-4">
-                    <label class="form-label">Discount (₹)</label>
-                    <input type="number" step="0.01" min="0"
-                           name="discount"
-                           class="form-control"
-                           value="{{ bill.discount }}" required>
-                </div>
-
-                <div class="col-md-4">
-                    <label class="form-label">Amount Paid (₹)</label>
-                    <input type="number" step="0.01" min="0"
-                           name="amount_paid"
-                           class="form-control"
-                           value="{{ bill.amount_paid }}" required>
-                </div>
-
-                <div class="col-md-4">
-                    <label class="form-label">Payment Method</label>
-                    <select name="payment_method" class="form-select">
-                        {% for value, label in payment_methods %}
-                        <option value="{{ value }}"
-                            {% if bill.payment_method == value %}selected{% endif %}>
-                            {{ label }}
+                <div class="mb-3">
+                    <label class="form-label">Patient</label>
+                    <select name="patient_id" class="form-select" required>
+                        {% for patient in patients %}
+                        <option value="{{ patient.pk }}"
+                            {% if patient.pk == bill.patient_id %}selected{% endif %}>
+                            {{ patient.op_number }} - {{ patient.name }}
                         </option>
                         {% endfor %}
                     </select>
                 </div>
 
-                <div class="col-12">
-                    <label class="form-label">Notes</label>
-                    <textarea name="notes" class="form-control"
-                              rows="3">{{ bill.notes }}</textarea>
+                <p class="mb-0">
+                    <strong>Bill Type:</strong>
+                    <span class="bill-type-label">
+                        {{ bill.get_bill_type_display }}
+                    </span>
+                </p>
+            </div>
+
+            <!-- BILL ITEMS -->
+            <div class="edit-card">
+                <div class="d-flex justify-content-between align-items-center mb-3">
+                    <h5 class="border-0 mb-0 pb-0">Bill Items</h5>
+
+                    <button type="button"
+                            class="btn btn-outline-success"
+                            onclick="addItemRow()">
+                        + Add Item
+                    </button>
+                </div>
+
+                <div id="items-container">
+
+                    {% for bill_item in bill_items %}
+                    <div class="edit-item-row">
+
+                        <div>
+                            <label class="form-label">Item</label>
+
+                            <select name="item_id"
+                                    class="form-select item-select"
+                                    required>
+                                <option value="">Select item</option>
+
+                                {% for item in catalogue %}
+                                <option value="{{ item.pk }}"
+                                    data-price="{{ item.price }}"
+                                    {% if item.name == bill_item.item_name %}selected{% endif %}
+                                    {% if bill_type == "medicine" and item.stock_quantity == 0 and item.name != bill_item.item_name %}disabled{% endif %}>
+
+                                    {% if bill_type == "medicine" %}
+                                        {{ item.medicine_code }} - {{ item.name }}
+                                        (Stock: {{ item.stock_quantity }})
+                                    {% else %}
+                                        {{ item.name }}
+                                    {% endif %}
+
+                                </option>
+                                {% endfor %}
+                            </select>
+                        </div>
+
+                        <div>
+                            <label class="form-label">Quantity</label>
+                            <input type="number"
+                                   name="quantity"
+                                   class="form-control quantity-input"
+                                   min="1"
+                                   value="{{ bill_item.quantity }}"
+                                   required>
+                        </div>
+
+                        <div>
+                            <label class="form-label">Unit Price (₹)</label>
+                            <input type="number"
+                                   name="unit_price"
+                                   class="form-control price-input"
+                                   min="0"
+                                   step="0.01"
+                                   value="{{ bill_item.unit_price }}"
+                                   required>
+                        </div>
+
+                        <div>
+                            <label class="form-label">Line Total (₹)</label>
+                            <input type="text"
+                                   class="form-control line-total-input"
+                                   value="0.00"
+                                   readonly>
+                        </div>
+
+                        <div>
+                            <button type="button"
+                                    class="btn btn-outline-danger w-100"
+                                    onclick="removeItemRow(this)">
+                                Remove
+                            </button>
+                        </div>
+
+                    </div>
+                    {% endfor %}
+
                 </div>
             </div>
-        </div>
 
-        <div class="edit-bill-footer">
-            <a href="{% url 'bill_detail' bill.pk %}"
-               class="btn btn-outline-secondary">
-                Cancel
-            </a>
+            <!-- PAYMENT DETAILS -->
+            <div class="edit-card">
+                <h5>Payment Details</h5>
 
-            <button type="submit" class="btn btn-success btn-lg">
-                Save Changes
-            </button>
-        </div>
-    </form>
+                <div class="row g-3">
 
+                    <div class="col-md-4">
+                        <label class="form-label">Discount (₹)</label>
+                        <input type="number"
+                               step="0.01"
+                               min="0"
+                               name="discount"
+                               class="form-control"
+                               value="{{ bill.discount }}"
+                               required>
+                    </div>
+
+                    <div class="col-md-4">
+                        <label class="form-label">Amount Paid (₹)</label>
+                        <input type="number"
+                               step="0.01"
+                               min="0"
+                               name="amount_paid"
+                               class="form-control"
+                               value="{{ bill.amount_paid }}"
+                               required>
+                    </div>
+
+                    <div class="col-md-4">
+                        <label class="form-label">Payment Method</label>
+
+                        <select name="payment_method" class="form-select">
+                            {% for value, label in payment_methods %}
+                            <option value="{{ value }}"
+                                {% if bill.payment_method == value %}selected{% endif %}>
+                                {{ label }}
+                            </option>
+                            {% endfor %}
+                        </select>
+                    </div>
+
+                    <div class="col-12">
+                        <label class="form-label">Notes</label>
+                        <textarea name="notes"
+                                  class="form-control"
+                                  rows="3">{{ bill.notes }}</textarea>
+                    </div>
+
+                </div>
+
+                <!-- BILL SUMMARY -->
+                <div class="bill-total-summary">
+
+                    <h5>Bill Summary</h5>
+
+                    <div class="bill-total-row">
+                        <span>Subtotal</span>
+                        <strong>₹<span id="subtotal-display">0.00</span></strong>
+                    </div>
+
+                    <div class="bill-total-row">
+                        <span>Discount</span>
+                        <strong>₹<span id="discount-display">0.00</span></strong>
+                    </div>
+
+                    <div class="bill-total-row grand-total">
+                        <span>Bill Total</span>
+                        <strong>₹<span id="bill-total-display">0.00</span></strong>
+                    </div>
+
+                    <div class="bill-total-row">
+                        <span>Amount Paid</span>
+                        <strong>₹<span id="paid-display">0.00</span></strong>
+                    </div>
+
+                    <div class="bill-total-row balance-due">
+                        <span>Balance Due</span>
+                        <strong>₹<span id="balance-display">0.00</span></strong>
+                    </div>
+
+                </div>
+            </div>
+
+            <!-- FOOTER -->
+            <div class="edit-bill-footer">
+                <a href="{% url 'bill_detail' bill.pk %}"
+                   class="btn btn-outline-secondary">
+                    Cancel
+                </a>
+
+                <button type="submit" class="btn btn-success btn-lg">
+                    Save Changes
+                </button>
+            </div>
+
+        </form>
+    </div>
 </div>
-</div>
+
 
 <script>
+// CALCULATE ITEM LINE TOTALS AND BILL SUMMARY
+function updateBillTotals() {
+
+    let subtotal = 0;
+
+    document.querySelectorAll(".edit-item-row").forEach(function(row) {
+
+        const quantity = parseFloat(
+            row.querySelector(".quantity-input").value
+        ) || 0;
+
+        const unitPrice = parseFloat(
+            row.querySelector(".price-input").value
+        ) || 0;
+
+        const lineTotal = quantity * unitPrice;
+
+        row.querySelector(".line-total-input").value =
+            lineTotal.toFixed(2);
+
+        subtotal += lineTotal;
+    });
+
+    const discount = parseFloat(
+        document.querySelector('[name="discount"]').value
+    ) || 0;
+
+    const amountPaid = parseFloat(
+        document.querySelector('[name="amount_paid"]').value
+    ) || 0;
+
+    const billTotal = Math.max(0, subtotal - discount);
+    const balance = billTotal - amountPaid;
+
+    document.getElementById("subtotal-display").textContent =
+        subtotal.toFixed(2);
+
+    document.getElementById("discount-display").textContent =
+        discount.toFixed(2);
+
+    document.getElementById("bill-total-display").textContent =
+        billTotal.toFixed(2);
+
+    document.getElementById("paid-display").textContent =
+        amountPaid.toFixed(2);
+
+    document.getElementById("balance-display").textContent =
+        balance.toFixed(2);
+}
+
+
+// ADD NEW ITEM ROW
 function addItemRow() {
+
     const container = document.getElementById("items-container");
     const row = document.createElement("div");
 
-    row.className = "row g-2 align-items-end edit-item-row";
+    row.className = "edit-item-row";
 
     row.innerHTML = `
-        <div class="col-md-6">
+        <div>
             <label class="form-label">Item</label>
-            <select name="item_id" class="form-select item-select" required>
+
+            <select name="item_id"
+                    class="form-select item-select"
+                    required>
                 <option value="">Select item</option>
-{% for item in catalogue %}
-<option value="{{ item.pk }}"
-    data-price="{{ item.price }}"
-    {% if bill_type == "medicine" and item.stock_quantity == 0 %}disabled{% endif %}>
-    {{ item.name|escapejs }}
-    {% if bill_type == "medicine" %}(stock: {{ item.stock_quantity }}){% endif %}
-</option>
-{% endfor %}
+
+                {% for item in catalogue %}
+                <option value="{{ item.pk }}"
+                        data-price="{{ item.price }}"
+                        {% if bill_type == "medicine" and item.stock_quantity == 0 %}disabled{% endif %}>
+
+                    {% if bill_type == "medicine" %}
+                        {{ item.medicine_code|escapejs }} - {{ item.name|escapejs }}
+                        (Stock: {{ item.stock_quantity }})
+                    {% else %}
+                        {{ item.name|escapejs }}
+                    {% endif %}
+
+                </option>
+                {% endfor %}
             </select>
         </div>
 
-        <div class="col-md-2">
+        <div>
             <label class="form-label">Quantity</label>
-            <input type="number" name="quantity"
+            <input type="number"
+                   name="quantity"
                    class="form-control quantity-input"
-                   min="1" value="1" required>
+                   min="1"
+                   value="1"
+                   required>
         </div>
 
-        <div class="col-md-2">
+        <div>
             <label class="form-label">Unit Price (₹)</label>
             <input type="number"
-                name="unit_price"
-                class="form-control price-input"
-                min="0"
-                step="0.01"
-                value="0.00"
-                required>
+                   name="unit_price"
+                   class="form-control price-input"
+                   min="0"
+                   step="0.01"
+                   value="0.00"
+                   required>
         </div>
 
-        <div class="col-md-2">
+        <div>
+            <label class="form-label">Line Total (₹)</label>
+            <input type="text"
+                   class="form-control line-total-input"
+                   value="0.00"
+                   readonly>
+        </div>
+
+        <div>
             <button type="button"
                     class="btn btn-outline-danger w-100"
                     onclick="removeItemRow(this)">
@@ -453,9 +642,13 @@ function addItemRow() {
     `;
 
     container.appendChild(row);
+    updateBillTotals();
 }
 
+
+// REMOVE ITEM ROW
 function removeItemRow(button) {
+
     const rows = document.querySelectorAll(".edit-item-row");
 
     if (rows.length <= 1) {
@@ -464,16 +657,44 @@ function removeItemRow(button) {
     }
 
     button.closest(".edit-item-row").remove();
+    updateBillTotals();
 }
 
+
+// WHEN ITEM IS SELECTED, UPDATE UNIT PRICE
 document.addEventListener("change", function(event) {
+
     if (event.target.classList.contains("item-select")) {
+
         const row = event.target.closest(".edit-item-row");
         const option = event.target.selectedOptions[0];
 
         row.querySelector(".price-input").value =
             option.dataset.price || "0.00";
+
+        updateBillTotals();
     }
 });
+
+
+// UPDATE TOTALS WHEN QUANTITY, PRICE, DISCOUNT OR PAYMENT CHANGES
+document.addEventListener("input", function(event) {
+
+    if (
+        event.target.classList.contains("quantity-input") ||
+        event.target.classList.contains("price-input") ||
+        event.target.name === "discount" ||
+        event.target.name === "amount_paid"
+    ) {
+        updateBillTotals();
+    }
+});
+
+
+// INITIAL CALCULATION
+document.addEventListener("DOMContentLoaded", function() {
+    updateBillTotals();
+});
 </script>
+
 {% endblock %}

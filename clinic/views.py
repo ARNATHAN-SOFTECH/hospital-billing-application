@@ -1376,6 +1376,7 @@ def bill_edit(request, pk):
             "catalogue": catalogue,
             "bill_items": bill_items,
             "bill_type": bill.bill_type,
+            "payment_methods": Bill._meta.get_field("payment_method").choices,
         }
     )
 
