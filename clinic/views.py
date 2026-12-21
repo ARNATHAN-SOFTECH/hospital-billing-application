@@ -1,15 +1,17 @@
 
 from decimal import Decimal, InvalidOperation
-from django.db import IntegrityError
+
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
-from django.db import transaction, IntegrityError
-from django.db.models import Q, Sum
+from django.core.exceptions import ValidationError
+from django.db import IntegrityError, transaction
+from django.db.models import Q, Sum, IntegerField
+from django.db.models.functions import Cast
 from django.shortcuts import get_object_or_404, redirect, render
 from django.utils import timezone
 from django.utils.dateparse import parse_date
-from django.db.models import IntegerField
-from django.db.models.functions import Cast
+from django.views.decorators.http import require_POST
+
 from .models import Patient, Treatment, Medicine, Bill, BillItem
 
 
@@ -17,10 +19,25 @@ from .models import Patient, Treatment, Medicine, Bill, BillItem
 # HELPER: PATIENT FORM CONTEXT
 # --------------------------------------------------
 
+DEFAULT_CONSULTING_DOCTOR = "Dr.K.V.Sabu"
+
+
+def get_doctor_names():
+    return (
+        Patient.objects
+        .exclude(consulting_doctor__isnull=True)
+        .exclude(consulting_doctor="")
+        .values_list("consulting_doctor", flat=True)
+        .distinct()
+        .order_by("consulting_doctor")
+    )
+
+
 def patient_form_context(form_data=None):
     return {
         "form_data": form_data or {},
         "gender_choices": Patient.GENDER_CHOICES,
+        "doctor_names": get_doctor_names(),
     }
 
 
@@ -92,7 +109,6 @@ def patient_create(request):
         op_number = request.POST.get("op_number", "").strip()
         name = request.POST.get("name", "").strip()
 
-        # Validate OP number
         if not op_number:
             messages.error(request, "OP number is required.")
             return render(
@@ -101,7 +117,6 @@ def patient_create(request):
                 patient_form_context(request.POST)
             )
 
-        # Check duplicate OP number
         if Patient.objects.filter(op_number=op_number).exists():
             messages.error(
                 request,
@@ -115,7 +130,6 @@ def patient_create(request):
                 patient_form_context(request.POST)
             )
 
-        # Validate patient name
         if not name:
             messages.error(request, "Patient name is required.")
 
@@ -153,7 +167,6 @@ def patient_create(request):
         if not is_admitted:
             ip_number = None
 
-        # Check duplicate IP number
         if ip_number and Patient.objects.filter(ip_number=ip_number).exists():
             messages.error(
                 request,
@@ -167,13 +180,19 @@ def patient_create(request):
             )
 
         # Validate admission dates
-        admission_date_raw = request.POST.get("admission_date", "").strip()
-        discharge_date_raw = request.POST.get("discharge_date", "").strip()
+        admission_date_raw = request.POST.get(
+            "admission_date", ""
+        ).strip()
+
+        discharge_date_raw = request.POST.get(
+            "discharge_date", ""
+        ).strip()
 
         admission_date = None
         discharge_date = None
 
         if is_admitted:
+
             if admission_date_raw:
                 admission_date = parse_date(admission_date_raw)
 
@@ -196,9 +215,26 @@ def patient_create(request):
                         patient_form_context(request.POST)
                     )
 
+            if admission_date and discharge_date:
+                if discharge_date < admission_date:
+                    messages.error(
+                        request,
+                        "Discharge date cannot be before admission date."
+                    )
+                    return render(
+                        request,
+                        "clinic/patient_form.html",
+                        patient_form_context(request.POST)
+                    )
+
         # Save patient
         try:
             with transaction.atomic():
+
+                consulting_doctor = (
+                    request.POST.get("consulting_doctor", "").strip()
+                    or DEFAULT_CONSULTING_DOCTOR
+                )
 
                 patient = Patient.objects.create(
                     op_number=op_number,
@@ -206,7 +242,9 @@ def patient_create(request):
                     age=age,
                     gender=request.POST.get("gender", ""),
                     phone=request.POST.get("phone", "").strip(),
-                    alternative_phone = request.POST.get("alternative_phone", "").strip(),
+                    alternative_phone=request.POST.get(
+                        "alternative_phone", ""
+                    ).strip(),
                     email=request.POST.get("email", "").strip(),
                     address=request.POST.get("address", "").strip(),
 
@@ -221,10 +259,8 @@ def patient_create(request):
                     admission_date=admission_date,
                     discharge_date=discharge_date,
 
-                    consulting_doctor=(
-                        request.POST.get("consulting_doctor", "").strip()
-                        if is_admitted else ""
-                    ),
+                    # Doctor applies to both OP and IP patients.
+                    consulting_doctor=consulting_doctor,
                 )
 
         except IntegrityError:
@@ -306,6 +342,11 @@ def medicine_list(request):
         }
     )
 
+
+# --------------------------------------------------
+# VALIDATE BILL UNIT PRICE
+# --------------------------------------------------
+
 def validate_bill_unit_price(raw_price):
     try:
         price = Decimal(str(raw_price).strip())
@@ -335,6 +376,7 @@ def create_bill(request, bill_type):
         return redirect("dashboard")
 
     patients = Patient.objects.all().order_by("name")
+    doctor_names = get_doctor_names()
 
     if bill_type == "treatment":
         catalogue = Treatment.objects.filter(
@@ -352,19 +394,13 @@ def create_bill(request, bill_type):
 
     if request.method == "POST":
 
-        patient_mode = request.POST.get(
-            "patient_mode", "existing"
-        )
-
+        patient_mode = request.POST.get("patient_mode", "existing")
         patient = None
 
         try:
             with transaction.atomic():
 
-                # ----------------------------------
                 # MEDICINE BILL NUMBER
-                # ----------------------------------
-
                 manual_bill_number = ""
 
                 if bill_type == "medicine":
@@ -391,19 +427,14 @@ def create_bill(request, bill_type):
                             "already exists. Please enter a different number."
                         )
 
-                # ----------------------------------
                 # NEW PATIENT
-                # ----------------------------------
-
                 if patient_mode == "new":
 
                     new_op_number = request.POST.get(
                         "new_op_number", ""
                     ).strip()
 
-                    name = request.POST.get(
-                        "new_name", ""
-                    ).strip()
+                    name = request.POST.get("new_name", "").strip()
 
                     if not new_op_number:
                         raise ValueError(
@@ -422,16 +453,12 @@ def create_bill(request, bill_type):
                             "Enter the new patient's name."
                         )
 
-                    age_text = request.POST.get(
-                        "new_age", ""
-                    ).strip()
+                    age_text = request.POST.get("new_age", "").strip()
 
                     try:
                         age = int(age_text) if age_text else None
                     except ValueError:
-                        raise ValueError(
-                            "Enter a valid patient age."
-                        )
+                        raise ValueError("Enter a valid patient age.")
 
                     if age is not None and not 0 <= age <= 125:
                         raise ValueError(
@@ -443,9 +470,7 @@ def create_bill(request, bill_type):
                     )
 
                     new_ip_number = (
-                        request.POST.get(
-                            "new_ip_number", ""
-                        ).strip() or None
+                        request.POST.get("new_ip_number", "").strip() or None
                     ) if admitted else None
 
                     if new_ip_number and Patient.objects.filter(
@@ -474,20 +499,24 @@ def create_bill(request, bill_type):
                     )
 
                     if admitted and admission_date_raw and not admission_date:
-                        raise ValueError(
-                            "Enter a valid admission date."
-                        )
+                        raise ValueError("Enter a valid admission date.")
 
                     if admitted and discharge_date_raw and not discharge_date:
-                        raise ValueError(
-                            "Enter a valid discharge date."
-                        )
+                        raise ValueError("Enter a valid discharge date.")
 
                     if admission_date and discharge_date:
                         if discharge_date < admission_date:
                             raise ValueError(
                                 "Discharge date cannot be before admission date."
                             )
+
+                    # Doctor applies to both OP and IP patients.
+                    consulting_doctor = (
+                        request.POST.get(
+                            "new_consulting_doctor", ""
+                        ).strip()
+                        or DEFAULT_CONSULTING_DOCTOR
+                    )
 
                     patient = Patient.objects.create(
                         op_number=new_op_number,
@@ -513,18 +542,10 @@ def create_bill(request, bill_type):
                         ),
                         admission_date=admission_date,
                         discharge_date=discharge_date,
-                        consulting_doctor=(
-                            request.POST.get(
-                                "new_consulting_doctor", ""
-                            ).strip()
-                            if admitted else ""
-                        ),
+                        consulting_doctor=consulting_doctor,
                     )
 
-                # ----------------------------------
                 # EXISTING PATIENT
-                # ----------------------------------
-
                 else:
 
                     patient_id = request.POST.get(
@@ -532,40 +553,26 @@ def create_bill(request, bill_type):
                     ).strip()
 
                     if not patient_id:
-                        raise ValueError(
-                            "Select a patient."
-                        )
+                        raise ValueError("Select a patient.")
 
-                    patient = Patient.objects.get(
-                        pk=patient_id
-                    )
+                    patient = Patient.objects.get(pk=patient_id)
 
-                # ----------------------------------
                 # BILL ITEMS
-                # ----------------------------------
-
                 selected_ids = request.POST.getlist("item_id")
                 quantities = request.POST.getlist("quantity")
                 prices = request.POST.getlist("unit_price")
 
                 if not selected_ids:
-                    raise ValueError(
-                        "Add at least one item to the bill."
-                    )
+                    raise ValueError("Add at least one item to the bill.")
 
                 if not (
-                    len(selected_ids)
-                    == len(quantities)
-                    == len(prices)
+                    len(selected_ids) == len(quantities) == len(prices)
                 ):
                     raise ValueError(
                         "Bill item details are incomplete. Please try again."
                     )
 
-                # ----------------------------------
                 # CREATE BILL
-                # ----------------------------------
-
                 bill = Bill.objects.create(
                     bill_number=manual_bill_number,
                     bill_type=bill_type,
@@ -575,18 +582,13 @@ def create_bill(request, bill_type):
                     payment_method=request.POST.get(
                         "payment_method", "Cash"
                     ),
-                    notes=request.POST.get(
-                        "notes", ""
-                    ).strip(),
+                    notes=request.POST.get("notes", "").strip(),
                     created_by=request.user,
                 )
 
                 subtotal = Decimal("0.00")
 
-                # ----------------------------------
                 # PROCESS BILL ITEMS
-                # ----------------------------------
-
                 for item_id, quantity_text, price_raw in zip(
                     selected_ids, quantities, prices
                 ):
@@ -599,20 +601,13 @@ def create_bill(request, bill_type):
                         )
 
                     if quantity < 1:
-                        raise ValueError(
-                            "Quantity must be at least 1."
-                        )
+                        raise ValueError("Quantity must be at least 1.")
 
                     if quantity > 2147483647:
-                        raise ValueError(
-                            "Quantity is too large."
-                        )
+                        raise ValueError("Quantity is too large.")
 
-                    unit_price = validate_bill_unit_price(
-                        price_raw
-                    )
+                    unit_price = validate_bill_unit_price(price_raw)
 
-                    # Treatment item
                     if bill_type == "treatment":
 
                         item = Treatment.objects.select_for_update().get(
@@ -620,7 +615,6 @@ def create_bill(request, bill_type):
                             active=True
                         )
 
-                    # Medicine item
                     else:
 
                         item = Medicine.objects.select_for_update().get(
@@ -634,20 +628,13 @@ def create_bill(request, bill_type):
                                 f"Available: {item.stock_quantity}."
                             )
 
-                        # Deduct medicine stock
                         item.stock_quantity -= quantity
+                        item.save(update_fields=["stock_quantity"])
 
-                        item.save(
-                            update_fields=["stock_quantity"]
-                        )
-
-                    # Calculate item total
                     line_total = unit_price * quantity
 
                     if line_total > Decimal("9999999999.99"):
-                        raise ValueError(
-                            "Bill item total is too large."
-                        )
+                        raise ValueError("Bill item total is too large.")
 
                     BillItem.objects.create(
                         bill=bill,
@@ -660,14 +647,9 @@ def create_bill(request, bill_type):
                     subtotal += line_total
 
                     if subtotal > Decimal("9999999999.99"):
-                        raise ValueError(
-                            "Bill subtotal is too large."
-                        )
+                        raise ValueError("Bill subtotal is too large.")
 
-                # ----------------------------------
                 # DISCOUNT AND PAYMENT
-                # ----------------------------------
-
                 try:
                     discount = Decimal(
                         request.POST.get("discount", "0") or "0"
@@ -682,10 +664,7 @@ def create_bill(request, bill_type):
                         "Enter valid discount and payment amounts."
                     )
 
-                if (
-                    not discount.is_finite()
-                    or not amount_paid.is_finite()
-                ):
+                if not discount.is_finite() or not amount_paid.is_finite():
                     raise ValueError(
                         "Enter valid discount and payment amounts."
                     )
@@ -713,20 +692,12 @@ def create_bill(request, bill_type):
                         "Amount paid cannot exceed the bill total."
                     )
 
-                # ----------------------------------
                 # SAVE FINAL BILL TOTALS
-                # ----------------------------------
-
                 bill.subtotal = subtotal
                 bill.discount = discount
                 bill.total = total
                 bill.amount_paid = amount_paid
-
                 bill.save()
-
-        # ----------------------------------
-        # ERROR HANDLING
-        # ----------------------------------
 
         except Patient.DoesNotExist:
 
@@ -742,6 +713,7 @@ def create_bill(request, bill_type):
                     "bill_type": bill_type,
                     "patients": patients,
                     "catalogue": catalogue,
+                    "doctor_names": doctor_names,
                     "form_data": request.POST,
                 }
             )
@@ -761,6 +733,7 @@ def create_bill(request, bill_type):
                     "bill_type": bill_type,
                     "patients": patients,
                     "catalogue": catalogue,
+                    "doctor_names": doctor_names,
                     "form_data": request.POST,
                 }
             )
@@ -780,13 +753,10 @@ def create_bill(request, bill_type):
                     "bill_type": bill_type,
                     "patients": patients,
                     "catalogue": catalogue,
+                    "doctor_names": doctor_names,
                     "form_data": request.POST,
                 }
             )
-
-        # ----------------------------------
-        # SUCCESS
-        # ----------------------------------
 
         messages.success(
             request,
@@ -794,14 +764,7 @@ def create_bill(request, bill_type):
             f"{bill.bill_number} generated successfully."
         )
 
-        return redirect(
-            "bill_detail",
-            pk=bill.pk
-        )
-
-    # ----------------------------------
-    # GET REQUEST
-    # ----------------------------------
+        return redirect("bill_detail", pk=bill.pk)
 
     return render(
         request,
@@ -810,9 +773,11 @@ def create_bill(request, bill_type):
             "bill_type": bill_type,
             "patients": patients,
             "catalogue": catalogue,
+            "doctor_names": doctor_names,
             "form_data": {},
         }
     )
+
 
 # --------------------------------------------------
 # BILL LIST
@@ -872,7 +837,6 @@ def bill_detail(request, pk):
     )
 
 
-
 # --------------------------------------------------
 # EDIT PATIENT
 # --------------------------------------------------
@@ -908,7 +872,9 @@ def patient_edit(request, pk):
                 age = int(age_raw) if age_raw else None
 
                 if age is not None and not 0 <= age <= 125:
-                    raise ValueError("Enter a valid age between 0 and 125.")
+                    raise ValueError(
+                        "Enter a valid age between 0 and 125."
+                    )
 
                 gender = request.POST.get("gender", "")
 
@@ -981,9 +947,10 @@ def patient_edit(request, pk):
                 patient.admission_date = admission_date
                 patient.discharge_date = discharge_date
 
+                # Doctor applies to both OP and IP patients.
                 patient.consulting_doctor = (
                     request.POST.get("consulting_doctor", "").strip()
-                    if is_admitted else ""
+                    or DEFAULT_CONSULTING_DOCTOR
                 )
 
                 patient.save()
@@ -1004,28 +971,35 @@ def patient_edit(request, pk):
                     "OP number or IP number already exists."
                 )
 
-    form_data = {
-        "op_number": patient.op_number,
-        "name": patient.name,
-        "age": patient.age,
-        "gender": patient.gender,
-        "phone": patient.phone,
-        "alternative_phone": patient.alternative_phone or "",
-        "email": patient.email,
-        "address": patient.address,
-        "is_admitted": patient.is_admitted,
-        "ip_number": patient.ip_number or "",
-        "room_number": patient.room_number,
-        "admission_date": (
-            patient.admission_date.isoformat()
-            if patient.admission_date else ""
-        ),
-        "discharge_date": (
-            patient.discharge_date.isoformat()
-            if patient.discharge_date else ""
-        ),
-        "consulting_doctor": patient.consulting_doctor,
-    }
+    # Preserve submitted values if validation fails.
+    if request.method == "POST":
+        form_data = request.POST
+
+    else:
+        form_data = {
+            "op_number": patient.op_number,
+            "name": patient.name,
+            "age": patient.age,
+            "gender": patient.gender,
+            "phone": patient.phone,
+            "alternative_phone": patient.alternative_phone or "",
+            "email": patient.email,
+            "address": patient.address,
+            "is_admitted": patient.is_admitted,
+            "ip_number": patient.ip_number or "",
+            "room_number": patient.room_number,
+            "admission_date": (
+                patient.admission_date.isoformat()
+                if patient.admission_date else ""
+            ),
+            "discharge_date": (
+                patient.discharge_date.isoformat()
+                if patient.discharge_date else ""
+            ),
+            "consulting_doctor": (
+                patient.consulting_doctor or DEFAULT_CONSULTING_DOCTOR
+            ),
+        }
 
     return render(
         request,
@@ -1034,9 +1008,9 @@ def patient_edit(request, pk):
             "patient": patient,
             "form_data": form_data,
             "gender_choices": Patient.GENDER_CHOICES,
+            "doctor_names": get_doctor_names(),
         }
     )
-
 
 
 # ==================================================
@@ -1045,6 +1019,7 @@ def patient_edit(request, pk):
 
 @login_required
 def treatment_edit(request, pk):
+
     item = get_object_or_404(Treatment, pk=pk)
 
     if request.method == "POST":
@@ -1057,7 +1032,9 @@ def treatment_edit(request, pk):
             if not name:
                 raise ValueError("Treatment name is required.")
 
-            if Treatment.objects.filter(name__iexact=name).exclude(pk=pk).exists():
+            if Treatment.objects.filter(
+                name__iexact=name
+            ).exclude(pk=pk).exists():
                 raise ValueError("This treatment name already exists.")
 
             price = Decimal(price_raw)
@@ -1066,7 +1043,9 @@ def treatment_edit(request, pk):
                 raise ValueError("Enter a valid treatment price.")
 
             if price.as_tuple().exponent < -2:
-                raise ValueError("Price can have a maximum of 2 decimal places.")
+                raise ValueError(
+                    "Price can have a maximum of 2 decimal places."
+                )
 
             if price >= Decimal("100000000"):
                 raise ValueError("Treatment price is too large.")
@@ -1084,20 +1063,32 @@ def treatment_edit(request, pk):
             messages.error(request, str(exc))
 
     form_data = {
-        "name": request.POST.get("name", item.name) if request.method == "POST" else item.name,
-        "description": request.POST.get("description", item.description) if request.method == "POST" else item.description,
-        "price": request.POST.get("price", str(item.price)) if request.method == "POST" else item.price,
+        "name": (
+            request.POST.get("name", item.name)
+            if request.method == "POST" else item.name
+        ),
+        "description": (
+            request.POST.get("description", item.description)
+            if request.method == "POST" else item.description
+        ),
+        "price": (
+            request.POST.get("price", str(item.price))
+            if request.method == "POST" else item.price
+        ),
         "active": (
             request.POST.get("active") == "on"
-            if request.method == "POST"
-            else item.active
+            if request.method == "POST" else item.active
         ),
     }
 
-    return render(request, "clinic/treatment_edit.html", {
-        "item": item,
-        "form_data": form_data,
-    })
+    return render(
+        request,
+        "clinic/treatment_edit.html",
+        {
+            "item": item,
+            "form_data": form_data,
+        }
+    )
 
 
 # ==================================================
@@ -1106,6 +1097,7 @@ def treatment_edit(request, pk):
 
 @login_required
 def medicine_edit(request, pk):
+
     item = get_object_or_404(Medicine, pk=pk)
 
     if request.method == "POST":
@@ -1120,7 +1112,9 @@ def medicine_edit(request, pk):
             if not name:
                 raise ValueError("Medicine name is required.")
 
-            if Medicine.objects.filter(name__iexact=name).exclude(pk=pk).exists():
+            if Medicine.objects.filter(
+                name__iexact=name
+            ).exclude(pk=pk).exists():
                 raise ValueError("This medicine name already exists.")
 
             if not unit:
@@ -1133,7 +1127,9 @@ def medicine_edit(request, pk):
                 raise ValueError("Enter a valid medicine price.")
 
             if price.as_tuple().exponent < -2:
-                raise ValueError("Price can have a maximum of 2 decimal places.")
+                raise ValueError(
+                    "Price can have a maximum of 2 decimal places."
+                )
 
             if price >= Decimal("100000000"):
                 raise ValueError("Medicine price is too large.")
@@ -1142,7 +1138,9 @@ def medicine_edit(request, pk):
                 raise ValueError("Stock cannot be negative.")
 
             if len(name) > 150 or len(medicine_code) > 40 or len(unit) > 30:
-                raise ValueError("One or more fields exceed the allowed length.")
+                raise ValueError(
+                    "One or more fields exceed the allowed length."
+                )
 
             item.name = name
             item.medicine_code = medicine_code
@@ -1159,29 +1157,45 @@ def medicine_edit(request, pk):
             messages.error(request, str(exc))
 
     form_data = {
-        "name": request.POST.get("name", item.name) if request.method == "POST" else item.name,
-        "medicine_code": request.POST.get("medicine_code", item.medicine_code) if request.method == "POST" else item.medicine_code,
-        "unit": request.POST.get("unit", item.unit) if request.method == "POST" else item.unit,
-        "price": request.POST.get("price", str(item.price)) if request.method == "POST" else item.price,
-        "stock_quantity": request.POST.get("stock_quantity", str(item.stock_quantity)) if request.method == "POST" else item.stock_quantity,
+        "name": (
+            request.POST.get("name", item.name)
+            if request.method == "POST" else item.name
+        ),
+        "medicine_code": (
+            request.POST.get("medicine_code", item.medicine_code)
+            if request.method == "POST" else item.medicine_code
+        ),
+        "unit": (
+            request.POST.get("unit", item.unit)
+            if request.method == "POST" else item.unit
+        ),
+        "price": (
+            request.POST.get("price", str(item.price))
+            if request.method == "POST" else item.price
+        ),
+        "stock_quantity": (
+            request.POST.get("stock_quantity", str(item.stock_quantity))
+            if request.method == "POST" else item.stock_quantity
+        ),
         "active": (
             request.POST.get("active") == "on"
-            if request.method == "POST"
-            else item.active
+            if request.method == "POST" else item.active
         ),
     }
 
-    return render(request, "clinic/medicine_edit.html", {
-        "item": item,
-        "form_data": form_data,
-    })
+    return render(
+        request,
+        "clinic/medicine_edit.html",
+        {
+            "item": item,
+            "form_data": form_data,
+        }
+    )
 
 
 # ==================================================
 # EDIT BILL
 # ==================================================
-
-
 
 @login_required
 def bill_edit(request, pk):
@@ -1198,7 +1212,9 @@ def bill_edit(request, pk):
             active=True
         ).order_by("name")
     else:
-        catalogue = Medicine.objects.filter(active=True).annotate(
+        catalogue = Medicine.objects.filter(
+            active=True
+        ).annotate(
             numeric_code=Cast("medicine_code", IntegerField())
         ).order_by("numeric_code", "name")
 
@@ -1207,13 +1223,9 @@ def bill_edit(request, pk):
         try:
             with transaction.atomic():
 
-                # Lock the bill while editing.
                 bill = Bill.objects.select_for_update().get(pk=pk)
 
-                # ----------------------------------
                 # VALIDATE BILL NUMBER
-                # ----------------------------------
-
                 edited_bill_number = request.POST.get(
                     "bill_number", ""
                 ).strip()
@@ -1234,23 +1246,15 @@ def bill_edit(request, pk):
                         "Please enter a different number."
                     )
 
-                # ----------------------------------
                 # VALIDATE PATIENT
-                # ----------------------------------
-
-                patient_id = request.POST.get(
-                    "patient_id", ""
-                ).strip()
+                patient_id = request.POST.get("patient_id", "").strip()
 
                 if not patient_id:
                     raise ValueError("Please select a patient.")
 
                 patient = Patient.objects.get(pk=patient_id)
 
-                # ----------------------------------
                 # GET BILL ITEMS
-                # ----------------------------------
-
                 selected_ids = request.POST.getlist("item_id")
                 quantities = request.POST.getlist("quantity")
                 prices = request.POST.getlist("unit_price")
@@ -1265,10 +1269,7 @@ def bill_edit(request, pk):
                         "Bill item details are incomplete. Please try again."
                     )
 
-                # ----------------------------------
                 # DISCOUNT AND PAYMENT
-                # ----------------------------------
-
                 try:
                     discount = Decimal(
                         request.POST.get("discount", "0") or "0"
@@ -1295,13 +1296,11 @@ def bill_edit(request, pk):
                     or amount_paid.as_tuple().exponent < -2
                 ):
                     raise ValueError(
-                        "Enter valid non-negative amounts with at most 2 decimal places."
+                        "Enter valid non-negative amounts "
+                        "with at most 2 decimal places."
                     )
 
-                # ----------------------------------
                 # VALIDATE UPDATED ITEMS
-                # ----------------------------------
-
                 new_items = []
                 subtotal = Decimal("0.00")
 
@@ -1317,9 +1316,7 @@ def bill_edit(request, pk):
                         )
 
                     if quantity < 1:
-                        raise ValueError(
-                            "Quantity must be at least 1."
-                        )
+                        raise ValueError("Quantity must be at least 1.")
 
                     if quantity > 2147483647:
                         raise ValueError("Quantity is too large.")
@@ -1369,10 +1366,7 @@ def bill_edit(request, pk):
                         "Amount paid cannot exceed the bill total."
                     )
 
-                # ----------------------------------
                 # RESTORE AND UPDATE MEDICINE STOCK
-                # ----------------------------------
-
                 if bill.bill_type == "medicine":
 
                     old_items = list(bill.items.all())
@@ -1407,10 +1401,7 @@ def bill_edit(request, pk):
                         )
 
                         medicine.stock_quantity += old_quantity
-
-                        medicine.save(
-                            update_fields=["stock_quantity"]
-                        )
+                        medicine.save(update_fields=["stock_quantity"])
 
                     # Calculate updated quantities.
                     new_medicine_quantities = {}
@@ -1449,15 +1440,9 @@ def bill_edit(request, pk):
                         )
 
                         medicine.stock_quantity -= new_quantity
+                        medicine.save(update_fields=["stock_quantity"])
 
-                        medicine.save(
-                            update_fields=["stock_quantity"]
-                        )
-
-                # ----------------------------------
                 # UPDATE BILL
-                # ----------------------------------
-
                 bill.bill_number = edited_bill_number
                 bill.patient = patient
                 bill.discount = discount
@@ -1469,9 +1454,7 @@ def bill_edit(request, pk):
                     "payment_method", "Cash"
                 )
 
-                bill.notes = request.POST.get(
-                    "notes", ""
-                ).strip()
+                bill.notes = request.POST.get("notes", "").strip()
 
                 bill.save()
 
@@ -1526,7 +1509,6 @@ def bill_edit(request, pk):
 
     bill_items = bill.items.all()
 
-    # Preserve the entered bill number if validation fails.
     form_data = {
         "bill_number": (
             request.POST.get("bill_number", bill.bill_number)
@@ -1544,27 +1526,26 @@ def bill_edit(request, pk):
             "catalogue": catalogue,
             "bill_items": bill_items,
             "bill_type": bill.bill_type,
-            "payment_methods": Bill._meta.get_field("payment_method").choices,
+            "payment_methods": Bill._meta.get_field(
+                "payment_method"
+            ).choices,
             "form_data": form_data,
         }
     )
 
-from django.shortcuts import get_object_or_404, redirect
-from django.views.decorators.http import require_POST
-from django.contrib.auth.decorators import login_required
-from django.contrib import messages
 
-# Import your existing Bill model
-from .models import Bill
-
+# --------------------------------------------------
+# DELETE BILL
+# --------------------------------------------------
 
 @login_required
 @require_POST
 def bill_delete(request, pk):
+
     bill = get_object_or_404(Bill, pk=pk)
 
     bill.delete()
 
     messages.success(request, "Bill deleted successfully.")
 
-    return redirect('bill_list')
+    return redirect("bill_list")

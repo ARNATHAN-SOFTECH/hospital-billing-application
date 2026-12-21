@@ -27,7 +27,8 @@
 
         <div class="field span-2">
             <label for="op_number">OP Number *</label>
-            <input type="text" id="op_number"
+            <input type="text"
+                   id="op_number"
                    name="op_number"
                    value="{{ form_data.op_number }}"
                    required>
@@ -35,7 +36,8 @@
 
         <div class="field span-2">
             <label for="name">Full name *</label>
-            <input type="text" id="name"
+            <input type="text"
+                   id="name"
                    name="name"
                    value="{{ form_data.name }}"
                    required>
@@ -43,8 +45,11 @@
 
         <div class="field">
             <label for="age">Age</label>
-            <input type="number" id="age"
-                   name="age" min="0" max="125"
+            <input type="number"
+                   id="age"
+                   name="age"
+                   min="0"
+                   max="125"
                    value="{{ form_data.age|default_if_none:'' }}">
         </div>
 
@@ -52,6 +57,7 @@
             <label for="gender">Gender</label>
             <select id="gender" name="gender">
                 <option value="">Select</option>
+
                 {% for value, label in gender_choices %}
                 <option value="{{ value }}"
                     {% if form_data.gender == value %}selected{% endif %}>
@@ -63,7 +69,8 @@
 
         <div class="field">
             <label for="phone">Phone number</label>
-            <input type="tel" id="phone"
+            <input type="tel"
+                   id="phone"
                    name="phone"
                    value="{{ form_data.phone }}">
         </div>
@@ -72,27 +79,61 @@
             <label for="alternative_phone">
                 Alternative phone number
             </label>
-            <input type="tel" id="alternative_phone"
+            <input type="tel"
+                   id="alternative_phone"
                    name="alternative_phone"
                    value="{{ form_data.alternative_phone }}">
         </div>
 
         <div class="field">
             <label for="email">Email</label>
-            <input type="email" id="email"
+            <input type="email"
+                   id="email"
                    name="email"
                    value="{{ form_data.email }}">
         </div>
 
         <div class="field span-2">
             <label for="address">Address</label>
-            <textarea id="address" name="address"
+            <textarea id="address"
+                      name="address"
                       rows="3">{{ form_data.address }}</textarea>
+        </div>
+
+        <!-- CONSULTING DOCTOR -->
+        <div class="field span-2">
+            <label for="consulting_doctor">
+                Consulting Doctor
+            </label>
+
+            <input
+                type="text"
+                id="consulting_doctor"
+                name="consulting_doctor"
+                list="doctor-list"
+                value="{{ form_data.consulting_doctor|default:'Dr.K.V.Sabu' }}"
+                placeholder="Enter or select consulting doctor"
+                autocomplete="off"
+            >
+
+            <datalist id="doctor-list">
+                <option value="Dr.K.V.Sabu">
+
+                {% for doctor in doctor_names %}
+                    <option value="{{ doctor }}">
+                {% endfor %}
+            </datalist>
+
+            <small class="muted">
+                Select a previously used doctor or enter a new name.
+            </small>
         </div>
 
     </div>
 
     <div class="section-rule"></div>
+
+    <!-- ADMISSION DETAILS -->
 
     <div class="toggle-heading">
         <div>
@@ -116,39 +157,34 @@
 
         <div class="field">
             <label for="ip_number">IP Number</label>
-            <input type="text" id="ip_number"
+            <input type="text"
+                   id="ip_number"
                    name="ip_number"
                    value="{{ form_data.ip_number }}">
         </div>
 
         <div class="field">
             <label for="room_number">Room / Bed Number</label>
-            <input type="text" id="room_number"
+            <input type="text"
+                   id="room_number"
                    name="room_number"
                    value="{{ form_data.room_number }}">
         </div>
 
         <div class="field">
             <label for="admission_date">Admission Date</label>
-            <input type="date" id="admission_date"
+            <input type="date"
+                   id="admission_date"
                    name="admission_date"
                    value="{{ form_data.admission_date }}">
         </div>
 
         <div class="field">
             <label for="discharge_date">Discharge Date</label>
-            <input type="date" id="discharge_date"
+            <input type="date"
+                   id="discharge_date"
                    name="discharge_date"
                    value="{{ form_data.discharge_date }}">
-        </div>
-
-        <div class="field span-2">
-            <label for="consulting_doctor">
-                Consulting Doctor
-            </label>
-            <input type="text" id="consulting_doctor"
-                   name="consulting_doctor"
-                   value="{{ form_data.consulting_doctor }}">
         </div>
 
     </div>

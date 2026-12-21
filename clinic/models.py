@@ -42,8 +42,11 @@ class Patient(models.Model):
     room_number = models.CharField(max_length=30, blank=True)
     admission_date = models.DateField(null=True, blank=True)
     discharge_date = models.DateField(null=True, blank=True)
-    consulting_doctor = models.CharField(max_length=150, blank=True)
-
+    consulting_doctor = models.CharField(
+        max_length=150,
+        blank=True,
+        default="Dr.K.V.Sabu"
+    )
     created_at = models.DateTimeField(default=timezone.now)
 
     class Meta:

@@ -34,7 +34,6 @@
                 name="op_number"
                 type="text"
                 value="{{ form_data.op_number|default:'' }}"
-                placeholder=""
                 required
             >
         </div>
@@ -102,18 +101,20 @@
             >
         </div>
 
-
-
+        <!-- ALTERNATIVE PHONE -->
         <div class="field">
-            <label for="alternative_phone">Alternative phone number</label>
+            <label for="alternative_phone">
+                Alternative phone number
+            </label>
+
             <input
                 id="alternative_phone"
                 name="alternative_phone"
                 type="tel"
                 value="{{ form_data.alternative_phone|default:'' }}"
-                placeholder=""
             >
         </div>
+
         <!-- EMAIL -->
         <div class="field">
             <label for="email">Email</label>
@@ -137,6 +138,36 @@
             >{{ form_data.address|default:'' }}</textarea>
         </div>
 
+        <!-- CONSULTING DOCTOR -->
+        <div class="field span-2">
+            <label for="consulting_doctor">
+                Consulting doctor
+            </label>
+
+            <input
+                id="consulting_doctor"
+                name="consulting_doctor"
+                type="text"
+                list="doctor-list"
+                value="{{ form_data.consulting_doctor|default:'Dr.K.V.Sabu' }}"
+                placeholder="Enter or select consulting doctor"
+            >
+
+            <datalist id="doctor-list">
+
+                <option value="Dr.K.V.Sabu">
+
+                {% for doctor in doctor_names %}
+                    <option value="{{ doctor }}">
+                {% endfor %}
+
+            </datalist>
+
+            <small class="muted">
+                Select an existing doctor or enter a new doctor's name.
+            </small>
+        </div>
+
     </div>
 
     <div class="section-rule"></div>
@@ -146,6 +177,7 @@
 
         <div>
             <h2>Admission details</h2>
+
             <p class="muted">
                 Enable this if the patient is being admitted as an inpatient.
             </p>
@@ -158,6 +190,7 @@
                 name="is_admitted"
                 {% if form_data.is_admitted %}checked{% endif %}
             >
+
             Patient admitted
         </label>
 
@@ -165,27 +198,31 @@
 
     <div id="admission-fields" class="form-grid admission-fields">
 
+        <!-- IP NUMBER -->
         <div class="field">
             <label for="ip_number">IP number</label>
 
             <input
                 id="ip_number"
                 name="ip_number"
+                type="text"
                 value="{{ form_data.ip_number|default:'' }}"
-                placeholder=""
             >
         </div>
 
+        <!-- ROOM NUMBER -->
         <div class="field">
             <label for="room_number">Room / bed number</label>
 
             <input
                 id="room_number"
                 name="room_number"
+                type="text"
                 value="{{ form_data.room_number|default:'' }}"
             >
         </div>
 
+        <!-- ADMISSION DATE -->
         <div class="field">
             <label for="admission_date">Admission date</label>
 
@@ -197,6 +234,7 @@
             >
         </div>
 
+        <!-- DISCHARGE DATE -->
         <div class="field">
             <label for="discharge_date">Discharge date</label>
 
@@ -205,16 +243,6 @@
                 name="discharge_date"
                 type="date"
                 value="{{ form_data.discharge_date|default:'' }}"
-            >
-        </div>
-
-        <div class="field span-2">
-            <label for="consulting_doctor">Consulting doctor</label>
-
-            <input
-                id="consulting_doctor"
-                name="consulting_doctor"
-                value="{{ form_data.consulting_doctor|default:'' }}"
             >
         </div>
 
