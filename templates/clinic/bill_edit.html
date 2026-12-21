@@ -295,7 +295,10 @@
         <div class="edit-bill-header">
             <div>
                 <h2>Edit Bill</h2>
-                <p>Bill Number: <strong>{{ bill.bill_number }}</strong></p>
+                <p>
+                    Bill Number:
+                    <strong>{{ bill.bill_number }}</strong>
+                </p>
             </div>
 
             <a href="{% url 'bill_detail' bill.pk %}"
@@ -311,6 +314,26 @@
             <div class="edit-card">
                 <h5>Bill Details</h5>
 
+
+                  <div class="mb-3">
+                    <label class="form-label" for="bill_number">
+                        Bill Number
+                    </label>
+
+                    <input
+                        type="text"
+                        name="bill_number"
+                        id="bill_number"
+                        class="form-control"
+                        maxlength="32"
+                        value="{{ form_data.bill_number|default:bill.bill_number }}"
+                        required
+                    >
+
+                    <small class="text-muted">
+                        You can change this bill number. Each bill must have a unique number.
+                    </small>
+                </div>
                 <div class="mb-3">
                     <label class="form-label">Patient</label>
                     <select name="patient_id" class="form-select" required>

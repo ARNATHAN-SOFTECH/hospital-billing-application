@@ -323,6 +323,7 @@ def validate_bill_unit_price(raw_price):
 
     return price
 
+
 # --------------------------------------------------
 # CREATE BILL
 # --------------------------------------------------
@@ -351,11 +352,44 @@ def create_bill(request, bill_type):
 
     if request.method == "POST":
 
-        patient_mode = request.POST.get("patient_mode", "existing")
+        patient_mode = request.POST.get(
+            "patient_mode", "existing"
+        )
+
         patient = None
 
         try:
             with transaction.atomic():
+
+                # ----------------------------------
+                # MEDICINE BILL NUMBER
+                # ----------------------------------
+
+                manual_bill_number = ""
+
+                if bill_type == "medicine":
+
+                    manual_bill_number = request.POST.get(
+                        "bill_number", ""
+                    ).strip()
+
+                    if not manual_bill_number:
+                        raise ValueError(
+                            "Please enter the medicine bill number."
+                        )
+
+                    if len(manual_bill_number) > 32:
+                        raise ValueError(
+                            "Medicine bill number cannot exceed 32 characters."
+                        )
+
+                    if Bill.objects.filter(
+                        bill_number=manual_bill_number
+                    ).exists():
+                        raise ValueError(
+                            f"Bill number '{manual_bill_number}' "
+                            "already exists. Please enter a different number."
+                        )
 
                 # ----------------------------------
                 # NEW PATIENT
@@ -367,7 +401,9 @@ def create_bill(request, bill_type):
                         "new_op_number", ""
                     ).strip()
 
-                    name = request.POST.get("new_name", "").strip()
+                    name = request.POST.get(
+                        "new_name", ""
+                    ).strip()
 
                     if not new_op_number:
                         raise ValueError(
@@ -386,18 +422,30 @@ def create_bill(request, bill_type):
                             "Enter the new patient's name."
                         )
 
-                    age_text = request.POST.get("new_age", "").strip()
-                    age = int(age_text) if age_text else None
+                    age_text = request.POST.get(
+                        "new_age", ""
+                    ).strip()
+
+                    try:
+                        age = int(age_text) if age_text else None
+                    except ValueError:
+                        raise ValueError(
+                            "Enter a valid patient age."
+                        )
 
                     if age is not None and not 0 <= age <= 125:
-                        raise ValueError("Enter a valid patient age.")
+                        raise ValueError(
+                            "Enter a valid patient age between 0 and 125."
+                        )
 
                     admitted = (
                         request.POST.get("new_is_admitted") == "on"
                     )
 
                     new_ip_number = (
-                        request.POST.get("new_ip_number", "").strip() or None
+                        request.POST.get(
+                            "new_ip_number", ""
+                        ).strip() or None
                     ) if admitted else None
 
                     if new_ip_number and Patient.objects.filter(
@@ -426,10 +474,14 @@ def create_bill(request, bill_type):
                     )
 
                     if admitted and admission_date_raw and not admission_date:
-                        raise ValueError("Enter a valid admission date.")
+                        raise ValueError(
+                            "Enter a valid admission date."
+                        )
 
                     if admitted and discharge_date_raw and not discharge_date:
-                        raise ValueError("Enter a valid discharge date.")
+                        raise ValueError(
+                            "Enter a valid discharge date."
+                        )
 
                     if admission_date and discharge_date:
                         if discharge_date < admission_date:
@@ -442,15 +494,21 @@ def create_bill(request, bill_type):
                         name=name,
                         age=age,
                         gender=request.POST.get("new_gender", ""),
-                        phone=request.POST.get("new_phone", "").strip(),
-                        alternative_phone=(
-                            request.POST.get("alternative_phone", "").strip()
-                        ),
-                        address=request.POST.get("new_address", "").strip(),
+                        phone=request.POST.get(
+                            "new_phone", ""
+                        ).strip(),
+                        alternative_phone=request.POST.get(
+                            "alternative_phone", ""
+                        ).strip(),
+                        address=request.POST.get(
+                            "new_address", ""
+                        ).strip(),
                         is_admitted=admitted,
                         ip_number=new_ip_number,
                         room_number=(
-                            request.POST.get("new_room_number", "").strip()
+                            request.POST.get(
+                                "new_room_number", ""
+                            ).strip()
                             if admitted else ""
                         ),
                         admission_date=admission_date,
@@ -469,12 +527,18 @@ def create_bill(request, bill_type):
 
                 else:
 
-                    patient_id = request.POST.get("patient_id")
+                    patient_id = request.POST.get(
+                        "patient_id", ""
+                    ).strip()
 
                     if not patient_id:
-                        raise ValueError("Select a patient.")
+                        raise ValueError(
+                            "Select a patient."
+                        )
 
-                    patient = Patient.objects.get(pk=patient_id)
+                    patient = Patient.objects.get(
+                        pk=patient_id
+                    )
 
                 # ----------------------------------
                 # BILL ITEMS
@@ -490,13 +554,20 @@ def create_bill(request, bill_type):
                     )
 
                 if not (
-                    len(selected_ids) == len(quantities) == len(prices)
+                    len(selected_ids)
+                    == len(quantities)
+                    == len(prices)
                 ):
                     raise ValueError(
                         "Bill item details are incomplete. Please try again."
                     )
 
+                # ----------------------------------
+                # CREATE BILL
+                # ----------------------------------
+
                 bill = Bill.objects.create(
+                    bill_number=manual_bill_number,
                     bill_type=bill_type,
                     patient=patient,
                     discount=Decimal("0.00"),
@@ -504,11 +575,17 @@ def create_bill(request, bill_type):
                     payment_method=request.POST.get(
                         "payment_method", "Cash"
                     ),
-                    notes=request.POST.get("notes", "").strip(),
+                    notes=request.POST.get(
+                        "notes", ""
+                    ).strip(),
                     created_by=request.user,
                 )
 
                 subtotal = Decimal("0.00")
+
+                # ----------------------------------
+                # PROCESS BILL ITEMS
+                # ----------------------------------
 
                 for item_id, quantity_text, price_raw in zip(
                     selected_ids, quantities, prices
@@ -522,15 +599,20 @@ def create_bill(request, bill_type):
                         )
 
                     if quantity < 1:
-                        raise ValueError("Quantity must be at least 1.")
+                        raise ValueError(
+                            "Quantity must be at least 1."
+                        )
 
                     if quantity > 2147483647:
-                        raise ValueError("Quantity is too large.")
+                        raise ValueError(
+                            "Quantity is too large."
+                        )
 
-                    # Validate the custom price.
-                    unit_price = validate_bill_unit_price(price_raw)
+                    unit_price = validate_bill_unit_price(
+                        price_raw
+                    )
 
-                    # Retrieve the selected catalogue item.
+                    # Treatment item
                     if bill_type == "treatment":
 
                         item = Treatment.objects.select_for_update().get(
@@ -538,6 +620,7 @@ def create_bill(request, bill_type):
                             active=True
                         )
 
+                    # Medicine item
                     else:
 
                         item = Medicine.objects.select_for_update().get(
@@ -551,15 +634,20 @@ def create_bill(request, bill_type):
                                 f"Available: {item.stock_quantity}."
                             )
 
-                        # Stock deduction is based on quantity only.
+                        # Deduct medicine stock
                         item.stock_quantity -= quantity
-                        item.save(update_fields=["stock_quantity"])
 
-                    # Calculate using the custom unit price.
+                        item.save(
+                            update_fields=["stock_quantity"]
+                        )
+
+                    # Calculate item total
                     line_total = unit_price * quantity
 
                     if line_total > Decimal("9999999999.99"):
-                        raise ValueError("Bill item total is too large.")
+                        raise ValueError(
+                            "Bill item total is too large."
+                        )
 
                     BillItem.objects.create(
                         bill=bill,
@@ -572,7 +660,9 @@ def create_bill(request, bill_type):
                     subtotal += line_total
 
                     if subtotal > Decimal("9999999999.99"):
-                        raise ValueError("Bill subtotal is too large.")
+                        raise ValueError(
+                            "Bill subtotal is too large."
+                        )
 
                 # ----------------------------------
                 # DISCOUNT AND PAYMENT
@@ -592,7 +682,10 @@ def create_bill(request, bill_type):
                         "Enter valid discount and payment amounts."
                     )
 
-                if not discount.is_finite() or not amount_paid.is_finite():
+                if (
+                    not discount.is_finite()
+                    or not amount_paid.is_finite()
+                ):
                     raise ValueError(
                         "Enter valid discount and payment amounts."
                     )
@@ -604,7 +697,8 @@ def create_bill(request, bill_type):
                     or amount_paid.as_tuple().exponent < -2
                 ):
                     raise ValueError(
-                        "Enter valid non-negative amounts with at most 2 decimal places."
+                        "Enter valid non-negative amounts "
+                        "with at most 2 decimal places."
                     )
 
                 if discount > subtotal:
@@ -619,11 +713,20 @@ def create_bill(request, bill_type):
                         "Amount paid cannot exceed the bill total."
                     )
 
+                # ----------------------------------
+                # SAVE FINAL BILL TOTALS
+                # ----------------------------------
+
                 bill.subtotal = subtotal
                 bill.discount = discount
                 bill.total = total
                 bill.amount_paid = amount_paid
+
                 bill.save()
+
+        # ----------------------------------
+        # ERROR HANDLING
+        # ----------------------------------
 
         except Patient.DoesNotExist:
 
@@ -643,7 +746,11 @@ def create_bill(request, bill_type):
                 }
             )
 
-        except (ValueError, Treatment.DoesNotExist, Medicine.DoesNotExist) as exc:
+        except (
+            ValueError,
+            Treatment.DoesNotExist,
+            Medicine.DoesNotExist
+        ) as exc:
 
             messages.error(request, str(exc))
 
@@ -662,7 +769,8 @@ def create_bill(request, bill_type):
 
             messages.error(
                 request,
-                "A database conflict occurred. Please check the entered details."
+                "A database conflict occurred. "
+                "The bill was not created. Please check the entered details."
             )
 
             return render(
@@ -676,13 +784,24 @@ def create_bill(request, bill_type):
                 }
             )
 
+        # ----------------------------------
+        # SUCCESS
+        # ----------------------------------
+
         messages.success(
             request,
             f"{bill.get_bill_type_display()} bill "
-            f"{bill.bill_number} generated."
+            f"{bill.bill_number} generated successfully."
         )
 
-        return redirect("bill_detail", pk=bill.pk)
+        return redirect(
+            "bill_detail",
+            pk=bill.pk
+        )
+
+    # ----------------------------------
+    # GET REQUEST
+    # ----------------------------------
 
     return render(
         request,
@@ -1063,6 +1182,7 @@ def medicine_edit(request, pk):
 # ==================================================
 
 
+
 @login_required
 def bill_edit(request, pk):
 
@@ -1090,12 +1210,46 @@ def bill_edit(request, pk):
                 # Lock the bill while editing.
                 bill = Bill.objects.select_for_update().get(pk=pk)
 
-                patient_id = request.POST.get("patient_id", "").strip()
+                # ----------------------------------
+                # VALIDATE BILL NUMBER
+                # ----------------------------------
+
+                edited_bill_number = request.POST.get(
+                    "bill_number", ""
+                ).strip()
+
+                if not edited_bill_number:
+                    raise ValueError("Bill number is required.")
+
+                if len(edited_bill_number) > 32:
+                    raise ValueError(
+                        "Bill number cannot exceed 32 characters."
+                    )
+
+                if Bill.objects.filter(
+                    bill_number=edited_bill_number
+                ).exclude(pk=bill.pk).exists():
+                    raise ValueError(
+                        f"Bill number '{edited_bill_number}' already exists. "
+                        "Please enter a different number."
+                    )
+
+                # ----------------------------------
+                # VALIDATE PATIENT
+                # ----------------------------------
+
+                patient_id = request.POST.get(
+                    "patient_id", ""
+                ).strip()
 
                 if not patient_id:
                     raise ValueError("Please select a patient.")
 
                 patient = Patient.objects.get(pk=patient_id)
+
+                # ----------------------------------
+                # GET BILL ITEMS
+                # ----------------------------------
 
                 selected_ids = request.POST.getlist("item_id")
                 quantities = request.POST.getlist("quantity")
@@ -1163,7 +1317,9 @@ def bill_edit(request, pk):
                         )
 
                     if quantity < 1:
-                        raise ValueError("Quantity must be at least 1.")
+                        raise ValueError(
+                            "Quantity must be at least 1."
+                        )
 
                     if quantity > 2147483647:
                         raise ValueError("Quantity is too large.")
@@ -1214,7 +1370,7 @@ def bill_edit(request, pk):
                     )
 
                 # ----------------------------------
-                # RESTORE OLD MEDICINE STOCK
+                # RESTORE AND UPDATE MEDICINE STOCK
                 # ----------------------------------
 
                 if bill.bill_type == "medicine":
@@ -1302,6 +1458,7 @@ def bill_edit(request, pk):
                 # UPDATE BILL
                 # ----------------------------------
 
+                bill.bill_number = edited_bill_number
                 bill.patient = patient
                 bill.discount = discount
                 bill.subtotal = subtotal
@@ -1312,11 +1469,13 @@ def bill_edit(request, pk):
                     "payment_method", "Cash"
                 )
 
-                bill.notes = request.POST.get("notes", "").strip()
+                bill.notes = request.POST.get(
+                    "notes", ""
+                ).strip()
 
                 bill.save()
 
-                # Replace previous items.
+                # Replace previous bill items.
                 bill.items.all().delete()
 
                 for entry in new_items:
@@ -1367,6 +1526,15 @@ def bill_edit(request, pk):
 
     bill_items = bill.items.all()
 
+    # Preserve the entered bill number if validation fails.
+    form_data = {
+        "bill_number": (
+            request.POST.get("bill_number", bill.bill_number)
+            if request.method == "POST"
+            else bill.bill_number
+        )
+    }
+
     return render(
         request,
         "clinic/bill_edit.html",
@@ -1377,6 +1545,7 @@ def bill_edit(request, pk):
             "bill_items": bill_items,
             "bill_type": bill.bill_type,
             "payment_methods": Bill._meta.get_field("payment_method").choices,
+            "form_data": form_data,
         }
     )
 

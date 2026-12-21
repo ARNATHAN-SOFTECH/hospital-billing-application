@@ -22,18 +22,65 @@
 <form method="post" class="panel form-panel" id="bill-form">
     {% csrf_token %}
 
+    <!-- BILL NUMBER -->
+
+    <h2>Bill Information</h2>
+
+    {% if bill_type == "medicine" %}
+        <div class="field">
+            <label for="bill_number">Medicine Bill Number <em>*</em></label>
+            <input
+                type="text"
+                id="bill_number"
+                name="bill_number"
+                maxlength="32"
+                value="{{ form_data.bill_number|default:'' }}"
+                placeholder="Enter medicine bill number"
+                required
+            >
+            <small class="field-hint">
+                Enter the medicine bill number manually.
+            </small>
+        </div>
+    {% else %}
+        <div class="field">
+            <label>Treatment Bill Number</label>
+            <input
+                type="text"
+                value="Automatically generated"
+                readonly
+            >
+            <small class="field-hint">
+                Treatment bill numbers are generated automatically
+                in the format 285/26.
+            </small>
+        </div>
+    {% endif %}
+
+    <div class="section-rule"></div>
+
     <!-- PATIENT DETAILS -->
 
     <h2>Patient</h2>
 
     <div class="mode-tabs">
         <label>
-            <input type="radio" name="patient_mode" value="existing" checked>
+            <input
+                type="radio"
+                name="patient_mode"
+                value="existing"
+                {% if form_data.patient_mode != "new" %}checked{% endif %}
+            >
             Existing patient
         </label>
 
         <label>
-            <input type="radio" name="patient_mode" value="new">
+            <input
+                type="radio"
+                name="patient_mode"
+                value="new"
+                {% if form_data.patient_mode == "new" %}checked{% endif %}
+            >
             Register new patient
         </label>
     </div>
@@ -51,7 +98,11 @@
                 {% for patient in patients %}
                     <option
                         value="{{ patient.pk }}"
-                        {% if request.GET.patient == patient.pk|stringformat:"s" %}selected{% endif %}
+                        {% if form_data.patient_id == patient.pk|stringformat:"s" %}
+                            selected
+                        {% elif not form_data.patient_id and request.GET.patient == patient.pk|stringformat:"s" %}
+                            selected
+                        {% endif %}
                     >
                         {{ patient.op_number }} — {{ patient.name }}
                         {% if patient.phone %}({{ patient.phone }}){% endif %}
@@ -70,66 +121,134 @@
 
     <div id="new-patient" class="form-grid is-hidden">
 
+        <div class="field">
+            <label for="new_op_number">OP Number <em>*</em></label>
+            <input
+                id="new_op_number"
+                name="new_op_number"
+                value="{{ form_data.new_op_number|default:'' }}"
+                required
+            >
+        </div>
+
         <div class="field span-2">
             <label for="new_name">Full name <em>*</em></label>
-            <input id="new_name" name="new_name">
+            <input
+                id="new_name"
+                name="new_name"
+                value="{{ form_data.new_name|default:'' }}"
+                required
+            >
         </div>
 
         <div class="field">
             <label for="new_age">Age</label>
-            <input id="new_age" name="new_age" type="number" min="0" max="125">
+            <input
+                id="new_age"
+                name="new_age"
+                type="number"
+                min="0"
+                max="125"
+                value="{{ form_data.new_age|default:'' }}"
+            >
         </div>
 
         <div class="field">
             <label for="new_gender">Gender</label>
             <select id="new_gender" name="new_gender">
                 <option value="">Select</option>
-                <option>Male</option>
-                <option>Female</option>
-                <option>Other</option>
+                <option value="Male" {% if form_data.new_gender == "Male" %}selected{% endif %}>Male</option>
+                <option value="Female" {% if form_data.new_gender == "Female" %}selected{% endif %}>Female</option>
+                <option value="Other" {% if form_data.new_gender == "Other" %}selected{% endif %}>Other</option>
             </select>
         </div>
 
         <div class="field">
             <label for="new_phone">Phone</label>
-            <input id="new_phone" name="new_phone" type="tel">
+            <input
+                id="new_phone"
+                name="new_phone"
+                type="tel"
+                value="{{ form_data.new_phone|default:'' }}"
+            >
+        </div>
+
+        <div class="field">
+            <label for="new_alternative_phone">Alternative Phone</label>
+            <input
+                id="new_alternative_phone"
+                name="new_alternative_phone"
+                type="tel"
+                value="{{ form_data.new_alternative_phone|default:'' }}"
+            >
         </div>
 
         <div class="field span-2">
             <label for="new_address">Address</label>
-            <textarea id="new_address" name="new_address" rows="2"></textarea>
+            <textarea
+                id="new_address"
+                name="new_address"
+                rows="2"
+            >{{ form_data.new_address|default:'' }}</textarea>
         </div>
 
         <div class="field span-2">
             <label class="check-line">
-                <input type="checkbox" name="new_is_admitted" id="new_is_admitted">
+                <input
+                    type="checkbox"
+                    name="new_is_admitted"
+                    id="new_is_admitted"
+                    {% if form_data.new_is_admitted %}checked{% endif %}
+                >
                 Patient admitted
             </label>
         </div>
 
-        <div class="field">
+        <div class="field admission-field">
             <label for="new_ip_number">IP number</label>
-            <input id="new_ip_number" name="new_ip_number">
+            <input
+                id="new_ip_number"
+                name="new_ip_number"
+                value="{{ form_data.new_ip_number|default:'' }}"
+            >
         </div>
 
-        <div class="field">
+        <div class="field admission-field">
             <label for="new_room_number">Room / bed</label>
-            <input id="new_room_number" name="new_room_number">
+            <input
+                id="new_room_number"
+                name="new_room_number"
+                value="{{ form_data.new_room_number|default:'' }}"
+            >
         </div>
 
-        <div class="field">
+        <div class="field admission-field">
             <label for="new_admission_date">Admission date</label>
-            <input type="date" id="new_admission_date" name="new_admission_date">
+            <input
+                type="date"
+                id="new_admission_date"
+                name="new_admission_date"
+                value="{{ form_data.new_admission_date|default:'' }}"
+            >
         </div>
 
-        <div class="field">
+        <div class="field admission-field">
             <label for="new_discharge_date">Discharge date</label>
-            <input type="date" id="new_discharge_date" name="new_discharge_date">
+            <input
+                type="date"
+                id="new_discharge_date"
+                name="new_discharge_date"
+                value="{{ form_data.new_discharge_date|default:'' }}"
+            >
         </div>
 
-        <div class="field span-2">
+        <div class="field span-2 admission-field">
             <label for="new_consulting_doctor">Consulting doctor</label>
-            <input id="new_consulting_doctor" name="new_consulting_doctor">
+            <input
+                id="new_consulting_doctor"
+                name="new_consulting_doctor"
+                value="{{ form_data.new_consulting_doctor|default:'' }}"
+            >
         </div>
 
     </div>
@@ -150,7 +269,7 @@
             </h2>
 
             <p class="muted">
-                Add one or more items. Prices are taken from the catalogue.
+                Add one or more items. Prices can be adjusted before generating the bill.
             </p>
         </div>
 
@@ -258,7 +377,7 @@
                 name="discount"
                 min="0"
                 step="0.01"
-                value="0"
+                value="{{ form_data.discount|default:'0' }}"
             >
         </div>
 
@@ -270,7 +389,7 @@
                 name="amount_paid"
                 min="0"
                 step="0.01"
-                value="0"
+                value="{{ form_data.amount_paid|default:'0' }}"
                 required
             >
         </div>
@@ -278,16 +397,20 @@
         <div class="field">
             <label for="payment_method">Payment method</label>
             <select id="payment_method" name="payment_method">
-                <option>Cash</option>
-                <option>UPI</option>
-                <option>Card</option>
-                <option>Bank Transfer</option>
+                <option value="Cash" {% if form_data.payment_method == "Cash" %}selected{% endif %}>Cash</option>
+                <option value="UPI" {% if form_data.payment_method == "UPI" %}selected{% endif %}>UPI</option>
+                <option value="Card" {% if form_data.payment_method == "Card" %}selected{% endif %}>Card</option>
+                <option value="Bank Transfer" {% if form_data.payment_method == "Bank Transfer" %}selected{% endif %}>Bank Transfer</option>
             </select>
         </div>
 
         <div class="field span-2">
             <label for="notes">Notes</label>
-            <textarea id="notes" name="notes" rows="2"></textarea>
+            <textarea
+                id="notes"
+                name="notes"
+                rows="2"
+            >{{ form_data.notes|default:'' }}</textarea>
         </div>
 
     </div>
@@ -577,14 +700,19 @@
 
     function togglePatient() {
 
-        const isNew =
-            document.querySelector('input[name="patient_mode"]:checked').value === 'new';
+        const selectedMode = document.querySelector(
+            'input[name="patient_mode"]:checked'
+        );
+
+        const isNew = selectedMode && selectedMode.value === 'new';
 
         existing.classList.toggle('is-hidden', isNew);
 
         fresh.classList.toggle('is-hidden', !isNew);
 
         document.getElementById('patient_id').required = !isNew;
+
+        document.getElementById('new_op_number').required = isNew;
 
         document.getElementById('new_name').required = isNew;
 
@@ -613,7 +741,10 @@
 
         admissionInputs.forEach(el => {
 
-            el.closest('.field').classList.toggle('is-hidden', !admitted.checked);
+            el.closest('.field').classList.toggle(
+                'is-hidden',
+                !admitted.checked
+            );
 
         });
 
