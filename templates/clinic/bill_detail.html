@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% load bill_extras %}
 {% load static %}
 
 {% block title %}
@@ -1538,6 +1539,22 @@
         page-break-inside: avoid !important;
     }
 }
+
+.treatment-table-footer {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+}
+
+.treatment-words-and-signature {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+
+.treatment-total-words {
+    font-weight: 500;
+}
 </style>
 {% endblock %}
 
@@ -1731,7 +1748,13 @@
             </table>
 
             <div class="treatment-table-footer">
-                <div class="treatment-signature">For Sivapriya</div>
+                <div class="treatment-words-and-signature">
+                    <div class="treatment-total-words">
+                        {{ bill.total|rupees_in_words }}
+                    </div>
+                    <div class="treatment-signature">For Sivapriya</div>
+                </div>
+
                 <div class="treatment-total">
                     {{ bill.total|floatformat:2 }}
                 </div>
