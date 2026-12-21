@@ -10,6 +10,8 @@
 
 <style>
 
+
+
 /* =====================================================
    PAGE AND ACTION BUTTONS
 ===================================================== */
@@ -124,13 +126,14 @@
 
 
 
+
 .treatment-information {
     display: grid;
 
     grid-template-columns: 54% 46%;
 
     column-gap: 0;
-    align-items: stretch;
+    align-items: start;
 
     width: 100%;
 
@@ -153,9 +156,6 @@
 
 .treatment-patient-details {
     grid-column: 1;
-
-    display: flex;
-    flex-direction: column;
 
     padding-right: 12px;
 
@@ -201,7 +201,7 @@
 .treatment-address {
     display: block;
 
-    margin: 3px 0 12px 47px;
+    margin: 3px 0 0 47px;
     padding: 0;
 
     width: 75%;
@@ -222,11 +222,10 @@
 
 /* =====================================================
    BILL DATE AND CONSULTING DOCTOR
-   Anchored to bottom so Consulting Doctor aligns with Bill No.
 ===================================================== */
 
 .treatment-date-details {
-    margin-top: auto;
+    margin-top: 8px;
     margin-left: 0;
     padding: 0;
 
@@ -242,15 +241,10 @@
     color: #000 !important;
 }
 
-.treatment-date-details p:last-child {
-    margin-bottom: 0;
-}
-
 .treatment-date-details strong {
     font-weight: bold;
     color: #000 !important;
 }
-
 
 
 .treatment-bill-details {
@@ -259,7 +253,6 @@
     display: flex !important;
     flex-direction: column !important;
     align-items: flex-end !important;
-    justify-content: flex-end !important;
 
     width: 100% !important;
     max-width: 100% !important;
@@ -389,7 +382,6 @@
     font-family: "Times New Roman", Times, serif;
     font-size: 17px;
 }
-
 
 
 .treatment-items-table col.serial-column {
@@ -794,10 +786,7 @@
     }
 
 
-    /* =================================================
-       PATIENT AND BILL INFORMATION
-       54% / 46% matches Rate + Unit + Amount
-    ================================================= */
+
 
     .treatment-information {
 
@@ -807,7 +796,7 @@
 
         column-gap: 0 !important;
 
-        align-items: stretch !important;
+        align-items: start !important;
 
         width: 100% !important;
 
@@ -823,9 +812,6 @@
     .treatment-patient-details {
 
         grid-column: 1 !important;
-
-        display: flex !important;
-        flex-direction: column !important;
 
         padding-right: 12px !important;
 
@@ -853,7 +839,7 @@
 
     .treatment-address {
 
-        margin: 2px 0 8px 47px !important;
+        margin: 2px 0 0 47px !important;
 
         width: 75% !important;
         max-width: 75% !important;
@@ -874,7 +860,7 @@
 
     .treatment-date-details {
 
-        margin-top: auto !important;
+        margin-top: 7px !important;
         margin-left: 0 !important;
 
         font-size: 14pt !important;
@@ -887,12 +873,7 @@
         padding: 0 !important;
     }
 
-    .treatment-date-details p:last-child {
-        margin-bottom: 0 !important;
-    }
 
-
-    /* RIGHT COLUMN - BILL DETAILS (PRINT) */
 
     .treatment-bill-details {
 
@@ -901,7 +882,6 @@
         display: flex !important;
         flex-direction: column !important;
         align-items: flex-end !important;
-        justify-content: flex-end !important;
 
         width: 100% !important;
         max-width: 100% !important;
@@ -1014,7 +994,7 @@
 
 
     /* =================================================
-       TREATMENT TABLE - INCREASED HEIGHT
+       TREATMENT TABLE 
     ================================================= */
 
     .treatment-items-table {
@@ -1130,19 +1110,19 @@
     }
 
 
-    /* TABLE ALIGNMENT */
+
 
     .treatment-items-table .serial-column {
-        text-align: center !important;
+        text-align: right !important;
     }
 
     .treatment-items-table .particulars-column {
-        text-align: center !important;
+        text-align: left !important;
     }
 
     .treatment-items-table .rate-column,
     .treatment-items-table .amount-column {
-        text-align: center !important;
+        text-align: right !important;
         white-space: nowrap !important;
     }
 
@@ -1281,7 +1261,7 @@
     text-transform: uppercase;
     letter-spacing: 0.4px;
     margin: 0 0 2px;
-    color: #1b4d2e; /* Dark green */
+    color: #1b4d2e; 
 }
 
 .pharmacy-hospital-address {
@@ -1320,7 +1300,7 @@
     flex-direction: column;
     align-items: flex-start;
     gap: 1px;
-    margin-bottom: 12px; /* Increased spacing */
+    margin-bottom: 12px; 
     font-family: "Times New Roman", Georgia, serif;
     font-size: 13px;
     font-weight: 700;
@@ -1542,7 +1522,7 @@
         print-color-adjust: exact !important;
     }
 
-   
+    
     body:has(.pharmacy-paper) * {
         visibility: hidden !important;
     }
